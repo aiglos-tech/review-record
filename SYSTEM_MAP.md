@@ -11,18 +11,18 @@ Owned by the engineering side(s) — see the [permission table](./WORKFLOW.md#th
 
 ## Modules
 
-One core so far (TASK-001): it loads a record file through an injected reader and validates it against the schema. The intended shape, from [`backend/CLAUDE.md`](./backend/CLAUDE.md) → Layer Responsibilities, adds two thin entry points (Action, CLI) over this core, with the GitHub API behind its own client; those components land with their cards.
+One core so far (TASK-001, TASK-002): it loads a record file through an injected reader, validates it against the schema, and maps the result to the check-run payload. The intended shape, from [`backend/CLAUDE.md`](./backend/CLAUDE.md) → Layer Responsibilities, adds two thin entry points (Action, CLI) over this core, with the GitHub API behind its own client; those components land with their cards.
 
 ```mermaid
 graph LR
-  Core["core<br/>load + validate record<br/>(schema v1, types)"]
+  Core["core<br/>load + validate record,<br/>map to check run<br/>(schema v1, types)"]
 ```
 
 ## Components
 
 | Component | Responsibility | Paths | Depends on |
 |---|---|---|---|
-| core | Loads a record file through an injected reader and validates it against the v1 schema, returning `missing`, `invalid` (with errors) or `valid`; owns the schema and the record types | `src/core/**`, `src/types.ts`, `schema/**` | — |
+| core | Loads a record file through an injected reader, validates it against the v1 schema (`missing` / `invalid` / `valid`), and maps that result to the check-run payload (`toCheckRun`, pure); owns the schema and the record and payload types | `src/core/**`, `src/types.ts`, `schema/**` | — |
 
 **Not on the map:** `test/**`, project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
 **Outside services:** `GitHub REST API` (Checks, Pulls)

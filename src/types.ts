@@ -49,3 +49,25 @@ export type LoadResult =
   | { readonly kind: 'invalid'; readonly path: string; readonly errors: ReadonlyArray<string> }
   // raw is the file text exactly as read, so the check can embed it unchanged.
   | { readonly kind: 'valid'; readonly path: string; readonly record: ReviewRecord; readonly raw: string };
+
+// The commit the check is attached to. Built by the entry points from the event
+// or the CLI's flags; prTitle feeds the task_ref fallback (BRIEF §2.1).
+export type PublishTarget = {
+  readonly owner: string;
+  readonly repo: string;
+  readonly headSha: string;
+  readonly prTitle?: string;
+};
+
+// The publish payload. Kept apart from ReviewRecord (Critical Rule 2): this is
+// what GitHub shows, not what the reviewer wrote.
+export type CheckRunOutput = {
+  readonly name: string;
+  readonly headSha: string;
+  readonly conclusion: Conclusion;
+  readonly output: {
+    readonly title: string;
+    readonly summary: string;
+    readonly text?: string;
+  };
+};

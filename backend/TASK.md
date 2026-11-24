@@ -23,7 +23,6 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
 0. TASK-007 · BUILD (batch: TASK-001 → 005) · —
-2. TASK-002 · BUILD · —
 3. TASK-003 · BUILD · —
 4. TASK-004 · BUILD · —
 5. TASK-005 · BUILD · —
@@ -57,54 +56,6 @@ One list, five cards: the members form a single dependency chain and share files
 - [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
 
 **References:** `skills/batch-build/SKILL.md`; the members' cards.
-
----
-
-### TASK-002: Map a load result to the check-run payload (`toCheckRun`)
-**Status:** IN_PROGRESS  
-**Priority:** Critical  
-**Duration:** 1 day  
-**Category:** Backend  
-**Depends On:** TASK-001  
-**Summary:** `toCheckRun` turns any load result into the exact check GitHub will show: the summary table, stale and repo warnings, size limits, and the record embedded unchanged.  
-**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-001`); BUILD check 2026-11-24: listing `stale (earlier members only)` on `src/core/constants.ts`, `src/types.ts` — re-checked against `refs/batch/TASK-007/TASK-001`: `LoadResult` (with `raw`), `Conclusion`, `CHECK_NAME`, `buildRecord` and the fixtures exist as the card assumes; premises hold  
-**Source:** BRIEF §2.1, §2.2 (step 3), §3 (size, honesty), §5.2–§5.5  
-**Questions:** none  
-**Review:** `/code-review` (high) — 6 material / 9 advisory, 2 rounds. Fixed: a valid record with ~200k backtick runs threw `RangeError` from `Math.max(...runs)` in `validText` (never-block) → size check first, then a loop; test seen red. Round 1 also fixed a writer's own `\|` splitting a cell (backslash run doubled); round 2 found that fix quadratic on long backslash runs and its renderer premise unverified, so it was **deleted** (loop rule) and both round-2 findings went with it; the round-1 test was renamed to say it guards the size path. Left: `\|` already in a summary may split its cell on GitHub → **fold onto TASK-006** (the real run shows how GitHub's renderer treats it); HTML in record text renders as markup → **card (d)**, owner decides how to neutralise it (entity-escaping shows literally inside code spans); truncation note says "full record in details" when `text` holds the too-large note → **fold onto TASK-001's size-cap card**; limit counted in UTF-16 units not bytes, surrogate cut at 1,000 chars, empty table header when the unfixed list overflows, two warnings in one paragraph, PR-title regex matching `UTF-8`, BOM-less length in the too-large note → **drop** (see batch report). Structure gate: not structural (inside the core box); its description refreshed, map check ✔ on a scratch index.
-
-**Description:** A pure function, with no I/O, that holds all the presentation and the conclusion rule. TASK-003 publishes its output; TASK-004 reuses it unchanged. Since the conclusion is computed here, this is where "never `failure`" is proved for every outcome.
-
-**Technical Constraints:** Critical Rules 2 (`CheckRunOutput` is its own type), 3 (explicit named mapper), 7. Untrusted text (finding summaries, questions, reviewer name) goes into Markdown, so escape it as step 3 says. Keep `summary` and `text` each ≤ `OUTPUT_LIMIT = 60_000` characters (GitHub's limit is 65,535).
-
-**Files and ordered work steps:**
-1. `src/types.ts`: add `PublishTarget { readonly owner: string; readonly repo: string; readonly headSha: string; readonly prTitle?: string }`, which names the commit the check is attached to. Add `CheckRunOutput { readonly name: string; readonly headSha: string; readonly conclusion: Conclusion; readonly output: { readonly title: string; readonly summary: string; readonly text?: string } }`. `src/core/constants.ts`: add `OUTPUT_LIMIT = 60_000`.
-2. `src/core/to-check-run.ts`: `toCheckRun(result: LoadResult, target: PublishTarget): CheckRunOutput`, always with `name: CHECK_NAME` and `headSha: target.headSha`.
-   - `missing` → `neutral`, title `No review recorded`. The summary names the path and says the check never blocks. No `text`.
-   - `invalid` → `neutral`, title `Review record is invalid`. The summary lists the errors as bullets, capped at 50, with `…and N more`.
-   - `valid` → `success`. The title is a one-line digest, e.g. `2 rounds · 1 material (1 fixed) · 1 advisory · 1/1 questions answered`.
-3. The `valid` summary, in this order:
-   - (a) A warnings block when either applies. **Stale:** stale unless `recordSha.length >= 7` and `target.headSha.toLowerCase().startsWith(recordSha.toLowerCase())`; the text names both SHAs. **Repo mismatch:** `record.pr.repo` ≠ `owner/repo`, case-insensitive. Both are warnings only; the conclusion stays `success`, per `CLAUDE.md` → Domain Model.
-   - (b) A two-column table: Reviewer (`name`, `kind`, `tier` if present), Rounds, Material findings (`n` with fixed/recorded counts), Advisory findings (same), Questions answered (`answered` of total), Task, Recorded at. **Task** is `task_ref` if present. Otherwise use the first match of `/\b[A-Z][A-Z0-9]+-\d+\b/` in `target.prTitle`, marked `(from PR title)`. Otherwise `—`.
-   - (c) If any material finding has status `recorded`, a "Material findings not fixed" list (BRIEF §2.1: allowed, but visible).
-   - (d) A findings detail table `Severity | Status | Summary`. Truncate rows to keep the summary within the limit, and add `Table truncated — the full record is in the check's details.`
-   - (e) A closing line: `Attested by this repository, not proven.`
-
-   Escape user strings: `|` → `\|`, and CR/LF → a space.
-4. `text` for `valid`: the `raw` file text in a fenced `json` block whose fence is one backtick longer than the longest backtick run in `raw` (minimum 3), so content can't break out of the fence. If that exceeds `OUTPUT_LIMIT`, `text` becomes a note instead: `Record is N characters, too large to embed. Read <path> at <headSha>.`
-5. Tests first, seen red: `test/to-check-run.test.ts`, using TASK-001's fixtures and builder, plus `test/fixtures/huge.json` made by the builder at test time (no file needed).
-
-**Acceptance Criteria:**
-- [x] valid → `success`. Extracting the fenced block from `output.text` and running `JSON.parse` gives a value deep-equal to the input file's (§5.2).
-- [x] missing → `neutral` with `No review recorded`. invalid → `neutral` with every error listed (§5.3).
-- [x] A record whose `head_sha` doesn't prefix `target.headSha`, and the brief example (`abc123…`), each show the stale warning. A matching full or 7+ character SHA shows none (§5.4).
-- [x] A test runs `toCheckRun` over missing, invalid, valid, stale, repo-mismatch and huge inputs and asserts no conclusion is `'failure'` (the type makes it unrepresentable; the test guards the runtime path) (§5.5, first half).
-- [x] A huge record → `summary.length` and `text.length` ≤ 60,000, with the truncation note present.
-- [x] A finding summary containing `|`, a newline and a run of four backticks renders without breaking the table or the fence.
-- [x] `task_ref` absent with PR title `VOVO-77 fix login` → Task shows `VOVO-77 (from PR title)`.
-
-**Build notes (2026-11-24):** Red first: with the module absent the file failed to load; against a stub, 16 of 20 failed at assertion level (the 4 a stub satisfies are the negative ones: no stale warning, no unfixed section, one huge field within the limit, never `failure`). TASK-001's BOM fold is taken here: `validText` strips one leading U+FEFF before embedding (the record's content is unchanged; a BOM inside the fence made the block unparseable), test seen red with the strip disabled. Added beyond the steps: a `Field | Value` header row on the two-column table; each record string clipped at 1,000 characters (`MAX_CELL`), so one huge field cannot crowd out the summary (test added); CRLF becomes one space, not two; the invalid list's error strings are flattened like cells. `SYSTEM_MAP.md`: core description now includes mapping. The Write tool turned a `\uFEFF` escape into a literal U+FEFF in source and test; replaced with the escape.
-
-**References:** BRIEF §2.2, §3; `CLAUDE.md` → Domain Model, Code Style (size limits).
 
 ---
 
@@ -272,6 +223,57 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-002: Map a load result to the check-run payload (`toCheckRun`)
+**Status:** COMPLETED  
+**Completed:** 2026-11-24  
+**Priority:** Critical  
+**Duration:** 1 day  
+**Category:** Backend  
+**Depends On:** TASK-001  
+**Summary:** `toCheckRun` turns any load result into the exact check GitHub will show: the summary table, stale and repo warnings, size limits, and the record embedded unchanged.  
+**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-001`); BUILD check 2026-11-24: listing `stale (earlier members only)` on `src/core/constants.ts`, `src/types.ts` — re-checked against `refs/batch/TASK-007/TASK-001`: `LoadResult` (with `raw`), `Conclusion`, `CHECK_NAME`, `buildRecord` and the fixtures exist as the card assumes; premises hold  
+**Source:** BRIEF §2.1, §2.2 (step 3), §3 (size, honesty), §5.2–§5.5  
+**Questions:** none  
+**Review:** `/code-review` (high) — 6 material / 9 advisory, 2 rounds. Fixed: a valid record with ~200k backtick runs threw `RangeError` from `Math.max(...runs)` in `validText` (never-block) → size check first, then a loop; test seen red. Round 1 also fixed a writer's own `\|` splitting a cell (backslash run doubled); round 2 found that fix quadratic on long backslash runs and its renderer premise unverified, so it was **deleted** (loop rule) and both round-2 findings went with it; the round-1 test was renamed to say it guards the size path. Left: `\|` already in a summary may split its cell on GitHub → **fold onto TASK-006** (the real run shows how GitHub's renderer treats it); HTML in record text renders as markup → **card (d)**, owner decides how to neutralise it (entity-escaping shows literally inside code spans); truncation note says "full record in details" when `text` holds the too-large note → **fold onto TASK-001's size-cap card**; limit counted in UTF-16 units not bytes, surrogate cut at 1,000 chars, empty table header when the unfixed list overflows, two warnings in one paragraph, PR-title regex matching `UTF-8`, BOM-less length in the too-large note → **drop** (see batch report). Structure gate: not structural (inside the core box); its description refreshed, map check ✔ on a scratch index.
+
+**Description:** A pure function, with no I/O, that holds all the presentation and the conclusion rule. TASK-003 publishes its output; TASK-004 reuses it unchanged. Since the conclusion is computed here, this is where "never `failure`" is proved for every outcome.
+
+**Technical Constraints:** Critical Rules 2 (`CheckRunOutput` is its own type), 3 (explicit named mapper), 7. Untrusted text (finding summaries, questions, reviewer name) goes into Markdown, so escape it as step 3 says. Keep `summary` and `text` each ≤ `OUTPUT_LIMIT = 60_000` characters (GitHub's limit is 65,535).
+
+**Files and ordered work steps:**
+1. `src/types.ts`: add `PublishTarget { readonly owner: string; readonly repo: string; readonly headSha: string; readonly prTitle?: string }`, which names the commit the check is attached to. Add `CheckRunOutput { readonly name: string; readonly headSha: string; readonly conclusion: Conclusion; readonly output: { readonly title: string; readonly summary: string; readonly text?: string } }`. `src/core/constants.ts`: add `OUTPUT_LIMIT = 60_000`.
+2. `src/core/to-check-run.ts`: `toCheckRun(result: LoadResult, target: PublishTarget): CheckRunOutput`, always with `name: CHECK_NAME` and `headSha: target.headSha`.
+   - `missing` → `neutral`, title `No review recorded`. The summary names the path and says the check never blocks. No `text`.
+   - `invalid` → `neutral`, title `Review record is invalid`. The summary lists the errors as bullets, capped at 50, with `…and N more`.
+   - `valid` → `success`. The title is a one-line digest, e.g. `2 rounds · 1 material (1 fixed) · 1 advisory · 1/1 questions answered`.
+3. The `valid` summary, in this order:
+   - (a) A warnings block when either applies. **Stale:** stale unless `recordSha.length >= 7` and `target.headSha.toLowerCase().startsWith(recordSha.toLowerCase())`; the text names both SHAs. **Repo mismatch:** `record.pr.repo` ≠ `owner/repo`, case-insensitive. Both are warnings only; the conclusion stays `success`, per `CLAUDE.md` → Domain Model.
+   - (b) A two-column table: Reviewer (`name`, `kind`, `tier` if present), Rounds, Material findings (`n` with fixed/recorded counts), Advisory findings (same), Questions answered (`answered` of total), Task, Recorded at. **Task** is `task_ref` if present. Otherwise use the first match of `/\b[A-Z][A-Z0-9]+-\d+\b/` in `target.prTitle`, marked `(from PR title)`. Otherwise `—`.
+   - (c) If any material finding has status `recorded`, a "Material findings not fixed" list (BRIEF §2.1: allowed, but visible).
+   - (d) A findings detail table `Severity | Status | Summary`. Truncate rows to keep the summary within the limit, and add `Table truncated — the full record is in the check's details.`
+   - (e) A closing line: `Attested by this repository, not proven.`
+
+   Escape user strings: `|` → `\|`, and CR/LF → a space.
+4. `text` for `valid`: the `raw` file text in a fenced `json` block whose fence is one backtick longer than the longest backtick run in `raw` (minimum 3), so content can't break out of the fence. If that exceeds `OUTPUT_LIMIT`, `text` becomes a note instead: `Record is N characters, too large to embed. Read <path> at <headSha>.`
+5. Tests first, seen red: `test/to-check-run.test.ts`, using TASK-001's fixtures and builder, plus `test/fixtures/huge.json` made by the builder at test time (no file needed).
+
+**Acceptance Criteria:**
+- [x] valid → `success`. Extracting the fenced block from `output.text` and running `JSON.parse` gives a value deep-equal to the input file's (§5.2).
+- [x] missing → `neutral` with `No review recorded`. invalid → `neutral` with every error listed (§5.3).
+- [x] A record whose `head_sha` doesn't prefix `target.headSha`, and the brief example (`abc123…`), each show the stale warning. A matching full or 7+ character SHA shows none (§5.4).
+- [x] A test runs `toCheckRun` over missing, invalid, valid, stale, repo-mismatch and huge inputs and asserts no conclusion is `'failure'` (the type makes it unrepresentable; the test guards the runtime path) (§5.5, first half).
+- [x] A huge record → `summary.length` and `text.length` ≤ 60,000, with the truncation note present.
+- [x] A finding summary containing `|`, a newline and a run of four backticks renders without breaking the table or the fence.
+- [x] `task_ref` absent with PR title `VOVO-77 fix login` → Task shows `VOVO-77 (from PR title)`.
+
+**Build notes (2026-11-24):** Red first: with the module absent the file failed to load; against a stub, 16 of 20 failed at assertion level (the 4 a stub satisfies are the negative ones: no stale warning, no unfixed section, one huge field within the limit, never `failure`). TASK-001's BOM fold is taken here: `validText` strips one leading U+FEFF before embedding (the record's content is unchanged; a BOM inside the fence made the block unparseable), test seen red with the strip disabled. Added beyond the steps: a `Field | Value` header row on the two-column table; each record string clipped at 1,000 characters (`MAX_CELL`), so one huge field cannot crowd out the summary (test added); CRLF becomes one space, not two; the invalid list's error strings are flattened like cells. `SYSTEM_MAP.md`: core description now includes mapping. The Write tool turned a `\uFEFF` escape into a literal U+FEFF in source and test; replaced with the escape.
+
+**References:** BRIEF §2.2, §3; `CLAUDE.md` → Domain Model, Code Style (size limits).
+
+**Checks (review stop, 2026-11-24):** none beyond the review stop; approved by the owner at *approve*.
+
+---
 
 ### TASK-001: Project scaffold, record schema v1 and validation core
 **Status:** COMPLETED  
