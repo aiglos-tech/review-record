@@ -23,7 +23,6 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
 0. TASK-007 · BUILD (batch: TASK-001 → 005) · —
-3. TASK-003 · BUILD · —
 4. TASK-004 · BUILD · —
 5. TASK-005 · BUILD · —
 6. TASK-006 · SPEC · — (agent+human, no source)
@@ -56,55 +55,6 @@ One list, five cards: the members form a single dependency chain and share files
 - [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
 
 **References:** `skills/batch-build/SKILL.md`; the members' cards.
-
----
-
-### TASK-003: The GitHub Action — checks client, run orchestration, `action.yml`, `dist/action`
-**Status:** IN_PROGRESS  
-**Priority:** Critical  
-**Duration:** 1–2 days  
-**Category:** Integration  
-**Depends On:** TASK-002  
-**Summary:** `uses: <owner>/review-record@v1` reads the record and publishes the `review-record` check in one write, and nothing it does can fail the job.  
-**Ready:** 2026-11-24 @ 88008fa — premises run in a scratch probe  
-**Source:** BRIEF §2.2, §3 (forks, never blocks, minimal deps), §5.2–§5.5  
-**Questions:** none  
-**Review:** `/code-review` (high) — 2 material / 7 advisory, 2 rounds. Fixed: an empty token (or any client that cannot be built) threw before the record was read, so the `conclusion` output was never set → the client is now built at the write, inside `runReviewRecord`'s catch; test seen red. The same unset-output finding for a missing `GITHUB_REPOSITORY` → `action.yml`'s `conclusion` description now states it is empty only then. Map nit fixed with it (`src/bin/cli.ts` is the TASK-004 placeholder, not the action entry). Builder's own, from the bundle smoke run: a failure after the write (writing an output) warned "nothing was published" → now says the check was published; test seen red. Left: the fork hint is added to every not-published warning (the card specifies it), which misleads on a 5xx, a bad `sha` or an empty token → **card (d)**, small: hint only on a 403 / fork PR, owner decides; the never-fail grep misses `process.exitCode` → **fold onto TASK-004** (the CLI sets it legitimately, so the guard must split by path then); `html_url` null fallback, `OUTCOMES.slice(0, 8)` by position, the new test not asserting the token → **drop** (see batch report). Structure gate: edges moved (action entry, github client, three edges, one seam); map check ✔ on a scratch index; render + approval due at the review stop.
-
-**Description:** Adds the one place that talks to GitHub (a Checks client behind an interface), the shared `runReviewRecord` orchestration that TASK-004 reuses, and the Action entry point and metadata. The token is handled here, and the job-level never-fail guarantee is proved here.
-
-**Technical Constraints:** Critical Rules 1 (inject the client, reader and logger), 4 (thin entry), 5 (exactly one write, made last), 8 (never `core.setFailed`, never a non-zero exit). Token: `core.setSecret(token)` first, and never logged. **Only the Checks API is used**, with no Pulls call. That keeps the permissions to `checks: write` + `contents: read` as BRIEF §2.2.4 requires: with explicit permissions a Pulls read would need `pull-requests: read`. The PR title for `task_ref` and the head SHA come from the event payload instead. **Gotcha:** on `pull_request` events, `context.sha` is the merge commit, not the PR head. Use `payload.pull_request.head.sha`.
-
-**Files and ordered work steps:**
-1. `src/github/checks-client.ts`: `interface ChecksClient { createCheckRun(owner: string, repo: string, run: CheckRunOutput): Promise<{ readonly htmlUrl: string }> }`. `createChecksClient(token: string, options?: { readonly fetch?: typeof fetch }): ChecksClient` uses `getOctokit(token, { request: { fetch } })` from `@actions/github` and calls `rest.checks.create({ owner, repo, name, head_sha, status: 'completed', conclusion, output })`. This is the only file that imports Octokit. (checked 2026-11-24: `getOctokit('tok', { request: { fetch: stub } })` from `@actions/github@9` sends `POST https://api.github.com/repos/o/r/check-runs` with the JSON body through the stub and returns `data.html_url` — scratch probe.)
-2. `src/core/run.ts`: `runReviewRecord(deps: { readonly readFile: (p: string) => Promise<string | undefined>; readonly client: ChecksClient }, input: { readonly path: string; readonly target: PublishTarget }): Promise<RunResult>`, where `RunResult = { readonly conclusion: Conclusion; readonly published: boolean; readonly checkUrl?: string; readonly error?: string }`. It runs `loadRecord` → `toCheckRun` → one `createCheckRun`. A throw from the client is caught and becomes `published: false` with `error`. The function never rejects.
-3. `src/action.ts`: `runAction(deps: { core: Pick<typeof import('@actions/core'), 'getInput' | 'setSecret' | 'setOutput' | 'info' | 'warning'>; context: Pick<typeof import('@actions/github').context, 'repo' | 'sha' | 'payload'>; readFile; createClient: (token: string) => ChecksClient }): Promise<void>`.
-   - Inputs: `path` (default `DEFAULT_RECORD_PATH`), `token`, `sha`.
-   - `headSha` = input `sha` ‖ `payload.pull_request?.head?.sha` ‖ `payload.workflow_run?.head_sha` ‖ `context.sha`.
-   - `prTitle` = `payload.pull_request?.title`.
-   - Outputs: `conclusion`, `check-url`. If not published, `core.warning` with the reason and the fork hint ("on fork PRs the token is read-only — see README → Forks").
-   - The whole body sits in try/catch → `core.warning`. **No `setFailed` import anywhere in `src/`.**
-4. `src/bin/action.ts`: build the real deps (`@actions/core`, `context`, `node:fs/promises` `readFile` with ENOENT → `undefined`, `createChecksClient`) and call `runAction`. Nothing else.
-5. `action.yml` at the root: `name: review-record`, `description` (never blocks), `author`, `branding` (`icon: check-square`, `color: green`, which the Marketplace needs). Inputs: `path` (default `review-record.json`), `token` (default `${{ github.token }}`), `sha` (optional; "commit to attach the check to; set it in the fork `workflow_run` pattern"). Output: `conclusion`, `check-url`. `runs: { using: node24, main: dist/action/index.js }`.
-6. Tests first, seen red:
-   - `test/github-client.test.ts`: a fetch stub asserts `POST /repos/o/r/check-runs` and the body.
-   - `test/run.test.ts`: a mocked client, and a client that throws → `published: false`, no rejection.
-   - `test/action.test.ts`: fake `core`/`context`. Cover `pull_request` (head SHA, not merge SHA), `workflow_run`, the explicit `sha` input, and the secret being masked.
-   - `test/never-fail.test.ts`: every outcome, including a client that throws and `readFile` rejecting, asserts no `'failure'` conclusion, `runAction` resolves, and `setFailed` is never referenced (also grep `src/` for `setFailed` in the test).
-7. `npm run build`, and commit `dist/action/index.js` + `dist/action/package.json` (ncc emits the latter; Node needs it to load the bundle as ESM). `dist/cli` doesn't exist yet, so temporarily run only the action half of the build script, or create a stub `src/bin/cli.ts` that TASK-004 replaces. Prefer the stub, so `npm run build` stays one command.
-8. `SYSTEM_MAP.md`: add `github client` (`src/github/**`), `action entry` (`src/action.ts`, `src/bin/action.ts`, `action.yml`) and `dist/**` under **Not on the map** (generated). Edges: action entry → core, action entry → github client, github client → `GitHub REST API`. Remove `Pulls` from Outside services (Checks only). Seam: "github client ↔ core: the core never imports Octokit, so tests mock one interface". Run the structure gate.
-
-**Acceptance Criteria:**
-- [x] With a valid file, one `createCheckRun` call with `name: 'review-record'`, conclusion `success`, and the table + record in output (§5.2, against the mock).
-- [x] Missing and invalid files → one call with `neutral` (§5.3).
-- [x] A rejecting client → `runAction` resolves, emits a `warning`, and makes no `setFailed` call; the never-fail test covers every path (§5.5).
-- [x] `pull_request` payload → `head_sha` is `payload.pull_request.head.sha`, not `context.sha`.
-- [x] The token is passed to `setSecret` before any other call and appears in no log or output.
-- [x] `action.yml` declares `node24`, and `dist/action/index.js` is rebuilt from this source (`npm run build` leaves `git status` clean on `dist/` after a second run).
-
-**References:** BRIEF §2.2, §3; `CLAUDE.md` → Critical Rules, Environments & Config (forks); GitHub changelog 2026-09-24 (Node 20 removed).
-
-**Readiness re-check (2026-11-24, BUILD, `stale (earlier members only)`):** checked: the names this card builds on exist as assumed after TASK-001/002 — `PublishTarget {owner, repo, headSha, prTitle?}` and `CheckRunOutput {name, headSha, conclusion, output}` in `src/types.ts`, `toCheckRun(result, target)` in `src/core/to-check-run.ts`, `ReadFile` in `src/core/load-record.ts`, `DEFAULT_RECORD_PATH` in `src/core/constants.ts` — read from the working tree; `@actions/github@9.1.1` and `@actions/core@3` installed. No card change needed.
 
 ---
 
@@ -223,6 +173,58 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-003: The GitHub Action — checks client, run orchestration, `action.yml`, `dist/action`
+**Status:** COMPLETED  
+**Completed:** 2026-11-24  
+**Priority:** Critical  
+**Duration:** 1–2 days  
+**Category:** Integration  
+**Depends On:** TASK-002  
+**Summary:** `uses: <owner>/review-record@v1` reads the record and publishes the `review-record` check in one write, and nothing it does can fail the job.  
+**Ready:** 2026-11-24 @ 88008fa — premises run in a scratch probe  
+**Source:** BRIEF §2.2, §3 (forks, never blocks, minimal deps), §5.2–§5.5  
+**Questions:** none  
+**Review:** `/code-review` (high) — 2 material / 7 advisory, 2 rounds. Fixed: an empty token (or any client that cannot be built) threw before the record was read, so the `conclusion` output was never set → the client is now built at the write, inside `runReviewRecord`'s catch; test seen red. The same unset-output finding for a missing `GITHUB_REPOSITORY` → `action.yml`'s `conclusion` description now states it is empty only then. Map nit fixed with it (`src/bin/cli.ts` is the TASK-004 placeholder, not the action entry). Builder's own, from the bundle smoke run: a failure after the write (writing an output) warned "nothing was published" → now says the check was published; test seen red. Left: the fork hint is added to every not-published warning (the card specifies it), which misleads on a 5xx, a bad `sha` or an empty token → **card (d)**, small: hint only on a 403 / fork PR, owner decides; the never-fail grep misses `process.exitCode` → **fold onto TASK-004** (the CLI sets it legitimately, so the guard must split by path then); `html_url` null fallback, `OUTCOMES.slice(0, 8)` by position, the new test not asserting the token → **drop** (see batch report). Structure gate: edges moved (action entry, github client, three edges, one seam); map check ✔ on a scratch index; render + approval due at the review stop.
+
+**Description:** Adds the one place that talks to GitHub (a Checks client behind an interface), the shared `runReviewRecord` orchestration that TASK-004 reuses, and the Action entry point and metadata. The token is handled here, and the job-level never-fail guarantee is proved here.
+
+**Technical Constraints:** Critical Rules 1 (inject the client, reader and logger), 4 (thin entry), 5 (exactly one write, made last), 8 (never `core.setFailed`, never a non-zero exit). Token: `core.setSecret(token)` first, and never logged. **Only the Checks API is used**, with no Pulls call. That keeps the permissions to `checks: write` + `contents: read` as BRIEF §2.2.4 requires: with explicit permissions a Pulls read would need `pull-requests: read`. The PR title for `task_ref` and the head SHA come from the event payload instead. **Gotcha:** on `pull_request` events, `context.sha` is the merge commit, not the PR head. Use `payload.pull_request.head.sha`.
+
+**Files and ordered work steps:**
+1. `src/github/checks-client.ts`: `interface ChecksClient { createCheckRun(owner: string, repo: string, run: CheckRunOutput): Promise<{ readonly htmlUrl: string }> }`. `createChecksClient(token: string, options?: { readonly fetch?: typeof fetch }): ChecksClient` uses `getOctokit(token, { request: { fetch } })` from `@actions/github` and calls `rest.checks.create({ owner, repo, name, head_sha, status: 'completed', conclusion, output })`. This is the only file that imports Octokit. (checked 2026-11-24: `getOctokit('tok', { request: { fetch: stub } })` from `@actions/github@9` sends `POST https://api.github.com/repos/o/r/check-runs` with the JSON body through the stub and returns `data.html_url` — scratch probe.)
+2. `src/core/run.ts`: `runReviewRecord(deps: { readonly readFile: (p: string) => Promise<string | undefined>; readonly client: ChecksClient }, input: { readonly path: string; readonly target: PublishTarget }): Promise<RunResult>`, where `RunResult = { readonly conclusion: Conclusion; readonly published: boolean; readonly checkUrl?: string; readonly error?: string }`. It runs `loadRecord` → `toCheckRun` → one `createCheckRun`. A throw from the client is caught and becomes `published: false` with `error`. The function never rejects.
+3. `src/action.ts`: `runAction(deps: { core: Pick<typeof import('@actions/core'), 'getInput' | 'setSecret' | 'setOutput' | 'info' | 'warning'>; context: Pick<typeof import('@actions/github').context, 'repo' | 'sha' | 'payload'>; readFile; createClient: (token: string) => ChecksClient }): Promise<void>`.
+   - Inputs: `path` (default `DEFAULT_RECORD_PATH`), `token`, `sha`.
+   - `headSha` = input `sha` ‖ `payload.pull_request?.head?.sha` ‖ `payload.workflow_run?.head_sha` ‖ `context.sha`.
+   - `prTitle` = `payload.pull_request?.title`.
+   - Outputs: `conclusion`, `check-url`. If not published, `core.warning` with the reason and the fork hint ("on fork PRs the token is read-only — see README → Forks").
+   - The whole body sits in try/catch → `core.warning`. **No `setFailed` import anywhere in `src/`.**
+4. `src/bin/action.ts`: build the real deps (`@actions/core`, `context`, `node:fs/promises` `readFile` with ENOENT → `undefined`, `createChecksClient`) and call `runAction`. Nothing else.
+5. `action.yml` at the root: `name: review-record`, `description` (never blocks), `author`, `branding` (`icon: check-square`, `color: green`, which the Marketplace needs). Inputs: `path` (default `review-record.json`), `token` (default `${{ github.token }}`), `sha` (optional; "commit to attach the check to; set it in the fork `workflow_run` pattern"). Output: `conclusion`, `check-url`. `runs: { using: node24, main: dist/action/index.js }`.
+6. Tests first, seen red:
+   - `test/github-client.test.ts`: a fetch stub asserts `POST /repos/o/r/check-runs` and the body.
+   - `test/run.test.ts`: a mocked client, and a client that throws → `published: false`, no rejection.
+   - `test/action.test.ts`: fake `core`/`context`. Cover `pull_request` (head SHA, not merge SHA), `workflow_run`, the explicit `sha` input, and the secret being masked.
+   - `test/never-fail.test.ts`: every outcome, including a client that throws and `readFile` rejecting, asserts no `'failure'` conclusion, `runAction` resolves, and `setFailed` is never referenced (also grep `src/` for `setFailed` in the test).
+7. `npm run build`, and commit `dist/action/index.js` + `dist/action/package.json` (ncc emits the latter; Node needs it to load the bundle as ESM). `dist/cli` doesn't exist yet, so temporarily run only the action half of the build script, or create a stub `src/bin/cli.ts` that TASK-004 replaces. Prefer the stub, so `npm run build` stays one command.
+8. `SYSTEM_MAP.md`: add `github client` (`src/github/**`), `action entry` (`src/action.ts`, `src/bin/action.ts`, `action.yml`) and `dist/**` under **Not on the map** (generated). Edges: action entry → core, action entry → github client, github client → `GitHub REST API`. Remove `Pulls` from Outside services (Checks only). Seam: "github client ↔ core: the core never imports Octokit, so tests mock one interface". Run the structure gate.
+
+**Acceptance Criteria:**
+- [x] With a valid file, one `createCheckRun` call with `name: 'review-record'`, conclusion `success`, and the table + record in output (§5.2, against the mock).
+- [x] Missing and invalid files → one call with `neutral` (§5.3).
+- [x] A rejecting client → `runAction` resolves, emits a `warning`, and makes no `setFailed` call; the never-fail test covers every path (§5.5).
+- [x] `pull_request` payload → `head_sha` is `payload.pull_request.head.sha`, not `context.sha`.
+- [x] The token is passed to `setSecret` before any other call and appears in no log or output.
+- [x] `action.yml` declares `node24`, and `dist/action/index.js` is rebuilt from this source (`npm run build` leaves `git status` clean on `dist/` after a second run).
+
+**References:** BRIEF §2.2, §3; `CLAUDE.md` → Critical Rules, Environments & Config (forks); GitHub changelog 2026-09-24 (Node 20 removed).
+
+**Readiness re-check (2026-11-24, BUILD, `stale (earlier members only)`):** checked: the names this card builds on exist as assumed after TASK-001/002 — `PublishTarget {owner, repo, headSha, prTitle?}` and `CheckRunOutput {name, headSha, conclusion, output}` in `src/types.ts`, `toCheckRun(result, target)` in `src/core/to-check-run.ts`, `ReadFile` in `src/core/load-record.ts`, `DEFAULT_RECORD_PATH` in `src/core/constants.ts` — read from the working tree; `@actions/github@9.1.1` and `@actions/core@3` installed. No card change needed.
+
+**Checks (review stop, 2026-11-24):** structure gate approved by the owner at *approve* (map render); the real run is TASK-006.
+
+---
 
 ### TASK-002: Map a load result to the check-run payload (`toCheckRun`)
 **Status:** COMPLETED  

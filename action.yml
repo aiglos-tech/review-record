@@ -1,0 +1,26 @@
+name: review-record
+description: Publish a code review's record on the pull request as a check. Never blocks — the check is success or neutral, never failure.
+author: Peter Agada
+branding:
+  icon: check-square
+  color: green
+inputs:
+  path:
+    description: Path to the review record file.
+    required: false
+    default: review-record.json
+  token:
+    description: Token used to create the check run. Needs checks write permission.
+    required: false
+    default: ${{ github.token }}
+  sha:
+    description: Commit to attach the check to. Set it in the fork workflow_run pattern; otherwise the pull request head is used.
+    required: false
+outputs:
+  conclusion:
+    description: The check's conclusion (success or neutral) — the one it was published with, or would have been if publishing failed. Empty only when the Action stopped before reading the record (no repository in the environment).
+  check-url:
+    description: URL of the published check run; empty when it could not be published.
+runs:
+  using: node24
+  main: dist/action/index.js

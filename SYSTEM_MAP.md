@@ -11,21 +11,30 @@ Owned by the engineering side(s) — see the [permission table](./WORKFLOW.md#th
 
 ## Modules
 
-One core so far (TASK-001, TASK-002): it loads a record file through an injected reader, validates it against the schema, and maps the result to the check-run payload. The intended shape, from [`backend/CLAUDE.md`](./backend/CLAUDE.md) → Layer Responsibilities, adds two thin entry points (Action, CLI) over this core, with the GitHub API behind its own client; those components land with their cards.
+A thin Action entry over one core (TASK-001 to TASK-003). The core loads a record file through an injected reader, validates it, maps it to the check-run payload, and makes the one write through the injected Checks client. The CLI entry lands with TASK-004 as a second thin entry over the same core.
 
 ```mermaid
 graph LR
-  Core["core<br/>load + validate record,<br/>map to check run<br/>(schema v1, types)"]
+  Action["action entry<br/>inputs + event,<br/>build real deps"]
+  Core["core<br/>load + validate record,<br/>map to check run, publish<br/>(schema v1, types)"]
+  Client["github client<br/>Checks API only"]
+  GH[("GitHub REST API<br/>Checks")]
+  Action --> Core
+  Action --> Client
+  Core --> Client
+  Client --> GH
 ```
 
 ## Components
 
 | Component | Responsibility | Paths | Depends on |
 |---|---|---|---|
-| core | Loads a record file through an injected reader, validates it against the v1 schema (`missing` / `invalid` / `valid`), and maps that result to the check-run payload (`toCheckRun`, pure); owns the schema and the record and payload types | `src/core/**`, `src/types.ts`, `schema/**` | — |
+| action entry | Reads the Action's inputs and the event (head SHA from the PR, not the merge commit), masks the token, builds the real reader and client, calls `runReviewRecord`, reports outputs or a warning; never fails the job | `src/action.ts`, `src/bin/action.ts`, `action.yml` | core, github client |
+| core | Loads a record file through an injected reader, validates it against the v1 schema (`missing` / `invalid` / `valid`), maps that result to the check-run payload (`toCheckRun`, pure), and publishes it with one write through the injected client (`runReviewRecord`, never rejects); owns the schema and the record and payload types | `src/core/**`, `src/types.ts`, `schema/**` | github client |
+| github client | The one place that calls GitHub: `createCheckRun` over Octokit's `checks.create`, behind the `ChecksClient` interface. Checks API only — a Pulls read would need `pull-requests: read`, beyond the Action's declared permissions | `src/github/**` | GitHub REST API |
 
-**Not on the map:** `test/**`, project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
-**Outside services:** `GitHub REST API` (Checks, Pulls)
+**Not on the map:** `test/**`, `dist/**` (ncc output, generated from `src/bin/*`), `src/bin/cli.ts` (placeholder so the build runs; the CLI entry replaces it in TASK-004), project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
+**Outside services:** `GitHub REST API`
 
 > One row per node above. If a component's responsibility needs two sentences, it is probably two components. **Paths** are what the [map check](./adapters/system-map/README.md) matches against the code: a component no file matches, or a file no component claims, is drift.
 
@@ -33,6 +42,7 @@ graph LR
 
 | Seam | What it separates | Load-bearing? |
 |---|---|---|
+| github client ↔ core | The core never imports Octokit: it calls the `ChecksClient` interface, which only `src/github/**` implements. Tests mock one interface, and the token never reaches the core | Yes — the client merged into the core is a collapsed seam (CLAUDE.md → System structure) |
 | core ↔ file system | The core never opens files: `loadRecord` takes a `readFile` reader, and each entry point builds the real one (ENOENT → `undefined`). Keeps the core testable without disk and both entry points identical | Yes — CLAUDE.md lists the core reading files itself as a collapsed seam |
 
 ## Entities
