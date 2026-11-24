@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:review-record:v1",
+  "title": "review-record v1",
+  "description": "A code review's record, written by the reviewer and published on the pull request as a check. Attested by the repository, not proven. Version 1 may only gain optional fields; any other change is a new version. Unknown extra fields are allowed and ignored.",
+  "type": "object",
+  "required": ["schema", "pr", "reviewer", "rounds", "findings", "questions", "recorded_at"],
+  "properties": {
+    "schema": {
+      "description": "The format and version of this record.",
+      "const": "review-record/v1"
+    },
+    "pr": {
+      "description": "The pull request this review is for.",
+      "type": "object",
+      "required": ["repo", "number", "head_sha"],
+      "properties": {
+        "repo": {
+          "description": "The repository, as owner/name.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "number": {
+          "description": "The pull request number.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "head_sha": {
+          "description": "The commit reviewed. If it does not match the pull request's current head, the review is shown as stale.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "task_ref": {
+      "description": "Optional. The issue key or item id the pull request is for. If absent, it is read from the pull request title.",
+      "type": "string"
+    },
+    "reviewer": {
+      "description": "Who reviewed.",
+      "type": "object",
+      "required": ["name", "kind"],
+      "properties": {
+        "name": {
+          "description": "The reviewer's name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "description": "Whether the reviewer is a human or an AI.",
+          "enum": ["human", "ai"]
+        },
+        "tier": {
+          "description": "Optional. Free text; high, medium or low recommended.",
+          "type": "string"
+        }
+      }
+    },
+    "rounds": {
+      "description": "How many review rounds the change took.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "findings": {
+      "description": "What the review found. May be empty.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["severity", "summary", "status"],
+        "properties": {
+          "severity": {
+            "description": "material: correctness, security, money, data integrity or a contract. advisory: style, naming or minor.",
+            "enum": ["material", "advisory"]
+          },
+          "summary": {
+            "description": "One line describing the finding.",
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "description": "fixed, or recorded (left as is). A recorded material finding is allowed, but visible.",
+            "enum": ["fixed", "recorded"]
+          }
+        }
+      }
+    },
+    "questions": {
+      "description": "Questions raised during the review. May be empty.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["question", "answered"],
+        "properties": {
+          "asked_by": {
+            "description": "Optional. Who asked.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question.",
+            "type": "string",
+            "minLength": 1
+          },
+          "answer": {
+            "description": "Optional. The answer given.",
+            "type": "string"
+          },
+          "answered": {
+            "description": "Whether the question was answered.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "recorded_at": {
+      "description": "When the record was written, as an RFC 3339 date-time.",
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

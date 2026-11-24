@@ -71,7 +71,7 @@ npm run build                    # typecheck + ncc bundle into dist/ (committed)
 
 ## Project Overview
 
-**Stack:** TypeScript 5 (strict) on Node 20 · GitHub JavaScript Action + CLI · bundled with `@vercel/ncc` · Vitest.
+**Stack:** TypeScript 5 (strict, ESM) on Node 24 · GitHub JavaScript Action + CLI · bundled with `@vercel/ncc` · Vitest.
 
 **Purpose:** turn a code review into a record — a reviewer writes `review-record.json`, and the Action publishes it on the pull request as a check (a readable table, plus the record as data). It is the free, public, MIT half of review-record / review-gate. Spec: [`BRIEF.md`](./BRIEF.md).
 
@@ -84,9 +84,9 @@ npm run build                    # typecheck + ncc bundle into dist/ (committed)
 ## Tech Stack
 
 - **Framework:** GitHub JavaScript Action (`@actions/core`, `@actions/github` / Octokit), plus a CLI entry point on the same core
-- **Language:** TypeScript 5, `strict: true`, Node 20 runtime
+- **Language:** TypeScript 5, `strict: true`, ESM (`NodeNext`), Node 24 runtime (GitHub removed Node 20 from Actions runners, 2026-09-24)
 - **Build:** npm; `@vercel/ncc` bundles each entry point into `dist/`
-- **Validation:** the JSON Schema in `schema/` is the source of truth, checked at runtime by a JSON Schema validator (chosen on the schema card)
+- **Validation:** the JSON Schema in `schema/` is the source of truth, checked at runtime by Ajv 8 (draft 2020-12, `strict`, `allErrors`)
 - **Database:** none
 - **Auth:** GitHub token (above)
 - **Testing:** Vitest
@@ -178,7 +178,7 @@ PRINCIPLE 5 (opaque ids) does not apply: the tool mints no identifiers.
 > Code lives at the repo root, where GitHub Actions requires it; `backend/` is this side's doc home. Real paths: [`../STACK.md`](../STACK.md) → Code paths. The tree below is the intended shape — the first cards create it.
 
 ```
-action.yml           # Action metadata: inputs, runs.using node20, main dist/action/index.js
+action.yml           # Action metadata: inputs, runs.using node24, main dist/action/index.js
 schema/
 └── review-record.v1.json
 src/
@@ -225,7 +225,7 @@ Quick orientation:
 
 ---
 
-_review-record Backend — TypeScript 5 · Node 20 GitHub Action + CLI · ncc · Vitest_
+_review-record Backend — TypeScript 5 · Node 24 GitHub Action + CLI · ncc · Vitest_
 
 ---
 

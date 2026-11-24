@@ -1,0 +1,9 @@
+{
+  "schema": "review-record/v2",
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123" },
+  "reviewer": { "name": "Someone", "kind": "human" },
+  "rounds": 1,
+  "findings": [],
+  "questions": [],
+  "recorded_at": "2026-10-22T10:00:00Z"
+}

@@ -7,7 +7,7 @@
 | Project name | `review-record` |
 | Shape | `one side, single tier` — a GitHub JavaScript Action plus a CLI from the same code, built and released as one unit; no UI, no server. Doc home `backend/`; no `product/`, `infra/` or `legal/` workspace, so no cross-side peers |
 | **Backend** | |
-| Language | `TypeScript 5 (strict), on Node 20` |
+| Language | `TypeScript 5 (strict), on Node 24` — GitHub removed Node 20 from Actions runners (2026-09-24), so `action.yml` uses `node24`; ESM (`"type": "module"`) |
 | Framework | `GitHub JavaScript Action (`@actions/core`, `@actions/github`) + a CLI entry point on the same core` |
 | Build tool | `npm; `@vercel/ncc` bundles each entry point into the committed `dist/`` |
 | Database / persistence | `none — holds no data; runs in each team's own CI` |
@@ -38,7 +38,7 @@ A workspace directory is a persona's **doc home**; code lives where the stack pu
 
 | Side | Doc home | Code paths (writable) |
 |---|---|---|
-| Backend | `backend/` | The repo root minus the workflow's files: `action.yml`, `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `src/`, `schema/`, `test/`, `dist/` (ncc output, committed because Actions run it), `.github/workflows/`, the root `README.md`, `LICENSE`. GitHub requires `action.yml` and `dist/` at the root, so code does not live in `backend/` |
+| Backend | `backend/` | The repo root minus the workflow's files: `action.yml`, `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`, `src/`, `schema/`, `test/`, `dist/` (ncc output, committed because Actions run it), `.github/workflows/`, the root `README.md`, `LICENSE`. GitHub requires `action.yml` and `dist/` at the root, so code does not live in `backend/` |
 | Frontend | n/a — no frontend side | — |
 | Infra (`IN`) | n/a — no infra workspace; CI config under `.github/workflows/` is Backend's | — |
 

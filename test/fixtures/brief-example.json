@@ -1,0 +1,15 @@
+{
+  "schema": "review-record/v1",
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123…" },
+  "task_ref": "VOVO-123",
+  "reviewer": { "name": "Claude Code Review", "kind": "ai", "tier": "high" },
+  "rounds": 2,
+  "findings": [
+    { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
+    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "recorded" }
+  ],
+  "questions": [
+    { "asked_by": "peter", "question": "Why a new table instead of a column?", "answer": "History per change is needed for audits.", "answered": true }
+  ],
+  "recorded_at": "2026-10-22T10:00:00Z"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "review-record",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Publish a code review's record on the pull request as a check.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "review-record": "dist/cli/index.js"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "npm run typecheck && ncc build src/bin/action.ts -o dist/action && ncc build src/bin/cli.ts -o dist/cli",
+    "cli": "tsx src/bin/cli.ts"
+  },
+  "dependencies": {
+    "@actions/core": "^3.0.1",
+    "@actions/github": "^9.1.1",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@vercel/ncc": "^0.45.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.1"
+  }
+}

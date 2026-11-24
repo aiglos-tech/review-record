@@ -52,7 +52,7 @@ There is no `product/` workspace: [`BRIEF.md`](./BRIEF.md) is the decided spec. 
 
 | Attribute | Value |
 |---|---|
-| Stack | TypeScript 5 · Node 20 GitHub JavaScript Action + CLI · ncc · Vitest |
+| Stack | TypeScript 5 · Node 24 GitHub JavaScript Action + CLI · ncc · Vitest |
 | Purpose | Publish a code review's record on the pull request as a check — the free, never-blocking half of review-record / review-gate |
 | Authentication | GitHub token (`checks: write`, `contents: read`) |
 | Database / Storage | none — holds no data |

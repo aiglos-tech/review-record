@@ -1,0 +1,14 @@
+{
+  "schema": "review-record/v1",
+  "pr": { "repo": "owner/name", "number": 7, "head_sha": "0123abcd", "base_ref": "main" },
+  "reviewer": { "name": "Someone", "kind": "human", "email_hint": "x" },
+  "rounds": 1,
+  "findings": [
+    { "severity": "advisory", "summary": "Naming", "status": "recorded", "file": "src/a.ts", "line": 3 }
+  ],
+  "questions": [
+    { "question": "Why?", "answered": false, "thread_url": "https://example.invalid/t/1" }
+  ],
+  "recorded_at": "2026-10-22T10:00:00Z",
+  "importer": { "name": "future-tool", "version": "1.2.3" }
+}

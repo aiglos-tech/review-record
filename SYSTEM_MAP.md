@@ -11,19 +11,20 @@ Owned by the engineering side(s) — see the [permission table](./WORKFLOW.md#th
 
 ## Modules
 
-**No code yet.** The first BUILD cards create the components; each updates this map in the same change. The intended shape, from [`backend/CLAUDE.md`](./backend/CLAUDE.md) → Layer Responsibilities, is two thin entry points (Action, CLI) over one core, with the GitHub API behind its own client.
+One core so far (TASK-001): it loads a record file through an injected reader and validates it against the schema. The intended shape, from [`backend/CLAUDE.md`](./backend/CLAUDE.md) → Layer Responsibilities, adds two thin entry points (Action, CLI) over this core, with the GitHub API behind its own client; those components land with their cards.
 
 ```mermaid
 graph LR
-  Empty[No components yet]
+  Core["core<br/>load + validate record<br/>(schema v1, types)"]
 ```
 
 ## Components
 
 | Component | Responsibility | Paths | Depends on |
 |---|---|---|---|
+| core | Loads a record file through an injected reader and validates it against the v1 schema, returning `missing`, `invalid` (with errors) or `valid`; owns the schema and the record types | `src/core/**`, `src/types.ts`, `schema/**` | — |
 
-**Not on the map:** `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
+**Not on the map:** `test/**`, project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
 **Outside services:** `GitHub REST API` (Checks, Pulls)
 
 > One row per node above. If a component's responsibility needs two sentences, it is probably two components. **Paths** are what the [map check](./adapters/system-map/README.md) matches against the code: a component no file matches, or a file no component claims, is drift.
@@ -32,7 +33,7 @@ graph LR
 
 | Seam | What it separates | Load-bearing? |
 |---|---|---|
-| _none yet_ | — | — |
+| core ↔ file system | The core never opens files: `loadRecord` takes a `readFile` reader, and each entry point builds the real one (ENOENT → `undefined`). Keeps the core testable without disk and both entry points identical | Yes — CLAUDE.md lists the core reading files itself as a collapsed seam |
 
 ## Entities
 
