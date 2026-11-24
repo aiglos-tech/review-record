@@ -37,7 +37,7 @@ graph LR
 | core | Loads a record file through an injected reader, validates it against the v1 schema (`missing` / `invalid` / `valid`), maps that result to the check-run payload (`toCheckRun`, pure), and publishes it with one write through the injected client (`runReviewRecord`, never rejects); owns the schema and the record and payload types | `src/core/**`, `src/types.ts`, `schema/**` | github client |
 | github client | The one place that calls GitHub: `createCheckRun` over Octokit's `checks.create`, behind the `ChecksClient` interface. Checks API only — a Pulls read would need `pull-requests: read`, beyond the Action's declared permissions | `src/github/**` | GitHub REST API |
 
-**Not on the map:** `test/**`, `dist/**` (ncc output, generated from `src/bin/*`), project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
+**Not on the map:** `test/**`, `dist/**` (ncc output, generated from `src/bin/*`), project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), the licence (`LICENSE`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
 **Outside services:** `GitHub REST API`
 
 > One row per node above. If a component's responsibility needs two sentences, it is probably two components. **Paths** are what the [map check](./adapters/system-map/README.md) matches against the code: a component no file matches, or a file no component claims, is drift.

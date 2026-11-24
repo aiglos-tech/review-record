@@ -22,79 +22,11 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-0. TASK-007 · BUILD (batch: TASK-001 → 005) · —
-5. TASK-005 · BUILD · —
 6. TASK-006 · SPEC · — (agent+human, no source)
 
 ---
 
 ## TODO
-
-### TASK-007: Batch — v1 code and README (TASK-001 → TASK-005)
-**Status:** IN_PROGRESS  
-**Priority:** Critical  
-**Duration:** 4–5 days (human pace; does not size the batch)  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** One unattended BUILD of TASK-001 to TASK-005, reviewed and approved once at the end.  
-**Batch:** TASK-001, TASK-002, TASK-003, TASK-004, TASK-005  
-**Questions:** none  
-**Review:** —
-
-**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*. Each member is built in a fresh context with its own review gate. There is one review stop after the last member ([`skills/batch-build`](../skills/batch-build/SKILL.md)).
-
-Readiness (2026-11-24 @ 88008fa): 6 open cards, 5 ready (TASK-001 to 005), 0 not ready. TASK-001 and TASK-003 had their premises run in a scratch probe (ncc + ESM toolkit, tsx, Vitest JSON import, Ajv strict, Octokit fetch stub). TASK-002, 004 and 005 rest only on earlier members.
-
-Left out: **TASK-006**. It is `Actor: agent+human` with user-run steps (pushes, repo settings, PR actions), so it can't run unattended. It's worked in SPEC after this batch lands.
-
-One list, five cards: the members form a single dependency chain and share files (`src/types.ts`, `src/core/constants.ts`, `package.json`, `SYSTEM_MAP.md`), so there's no disjoint second list. A stop on an early member skips every later one. No `IN_PROGRESS` card to start after. Cap: 5, within the daytime limit.
-
-**Acceptance Criteria:**
-- [ ] Each member built, reviewed and snapshotted, or stopped with its reason on its card.
-- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
-
-**References:** `skills/batch-build/SKILL.md`; the members' cards.
-
----
-
-### TASK-005: README and LICENSE
-**Status:** IN_PROGRESS  
-**Priority:** High  
-**Duration:** 0.5 day  
-**Category:** Backend  
-**Depends On:** TASK-003 (the Action's inputs are final), TASK-004 (the CLI's arguments are final)  
-**Summary:** The public README explains the two halves, the never-block rule, five-line setup, the safe fork pattern and the trust statement, and the repo carries an MIT licence.  
-**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-004`)  
-**Source:** BRIEF §1, §3, §5.8  
-**Questions:** none  
-**Review:** `/code-review` (high) — 4 material / 8 advisory, 2 rounds
-
-**Description:** The root `README.md` is the product's front page and the release check reads it (§5.8). It documents only what TASK-001–004 built. Ordered after them because inputs and flags are copied from `action.yml` and `runCli`'s usage text, not restated from memory.
-**Technical Constraints:** No secrets, and no example with a real token. The fork section is security guidance: it must never show `pull_request_target` checking out PR code, and it must say why.
-
-**Files and ordered work steps:**
-1. `README.md` (root):
-   - **What it is**: the record, the two halves (table from BRIEF §1).
-   - **Never blocks**: success/neutral only; teams may still require the check themselves.
-   - **Setup in five lines of YAML** (`on: pull_request`, `permissions: checks: write, contents: read`, `uses: <owner>/review-record@v1`). The record format, with the §2.1 example and a link to `schema/review-record.v1.json`. What the check shows (missing/invalid → neutral, stale warning).
-   - **Forks**: the default token is read-only. The safe pattern has two workflows. (1) On `pull_request`, upload the record as an artifact, with no write permissions. (2) On `workflow_run: completed`, with `permissions: checks: write, actions: read`, download that artifact with `actions/download-artifact` (`run-id: ${{ github.event.workflow_run.id }}`, `github-token`), and run review-record with `sha: ${{ github.event.workflow_run.head_sha }}`. Never check out or run PR code there. The artifact is untrusted data that the Action only parses. A plain warning that `pull_request_target` is risky and why.
-   - **CLI**: install with `npm i -g github:<owner>/review-record`; `validate` and `publish`, with the token via `GITHUB_TOKEN`.
-   - **Trust**: attested by the repo, not proven; anyone with write access can write the file.
-   - **Built with the AI Dev Workflow**: one line with a link. The URL is the owner's to give. Not given by the owner (2026-11-24): write it as a marked `<link>` placeholder.
-2. `LICENSE`: MIT, copyright line `Copyright (c) 2026 Peter Agada` (owner's default, 2026-11-24).
-3. `<owner>` stays a literal placeholder until the owner names the GitHub account (TASK-006 step 1). State that on the card when closing.
-
-**Acceptance Criteria:**
-- [x] Each §5.8 item is present, and a reviewer can tick them off from the headings: two halves, never-block, five-line YAML, fork caveat + safe pattern, trust statement, AI Dev Workflow line.
-- [x] Every input, output and flag in the README exists in `action.yml` / `runCli` usage. Nothing is documented that doesn't exist.
-- [x] No `pull_request_target` example that checks out PR code.
-- [x] `LICENSE` is MIT.
-
-**References:** BRIEF §1, §3, §5.8.
-
-**Build notes (2026-11-24):** `Ready:` read `stale (earlier members only): schema/review-record.v1.json` — re-checked: the card only links the schema, and its required set matches the §2.1 example in the README. `after TASK-004` premise checked in the tree: the inputs/outputs were copied from `action.yml` and the flags from `runCli`'s `USAGE_TEXT` (`validate <file>`; `publish <file> --repo --sha [--title] [--token]`); `npm run cli -- validate test/fixtures/brief-example.json` → `valid`. `<owner>` stays a literal placeholder in every snippet until the owner names the GitHub account (TASK-006 step 1); the AI Dev Workflow link is the marked `<link>` placeholder. `SYSTEM_MAP.md` lists `LICENSE` under *Not on the map* (the map check flagged it unclaimed).
-
----
 
 ### TASK-006: Real run on a private test pull request
 **Status:** TODO  
@@ -136,6 +68,78 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-007: Batch — v1 code and README (TASK-001 → TASK-005)
+**Status:** COMPLETED  
+**Completed:** 2026-11-24  
+**Priority:** Critical  
+**Duration:** 4–5 days (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of TASK-001 to TASK-005, reviewed and approved once at the end.  
+**Batch:** TASK-001, TASK-002, TASK-003, TASK-004, TASK-005  
+**Questions:** none  
+**Review:** members carry their own reviews (each `/code-review` high); cross-task review — none material / 2 advisory, 1 round
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*. Each member is built in a fresh context with its own review gate. There is one review stop after the last member ([`skills/batch-build`](../skills/batch-build/SKILL.md)).
+
+Readiness (2026-11-24 @ 88008fa): 6 open cards, 5 ready (TASK-001 to 005), 0 not ready. TASK-001 and TASK-003 had their premises run in a scratch probe (ncc + ESM toolkit, tsx, Vitest JSON import, Ajv strict, Octokit fetch stub). TASK-002, 004 and 005 rest only on earlier members.
+
+Left out: **TASK-006**. It is `Actor: agent+human` with user-run steps (pushes, repo settings, PR actions), so it can't run unattended. It's worked in SPEC after this batch lands.
+
+One list, five cards: the members form a single dependency chain and share files (`src/types.ts`, `src/core/constants.ts`, `package.json`, `SYSTEM_MAP.md`), so there's no disjoint second list. A stop on an early member skips every later one. No `IN_PROGRESS` card to start after. Cap: 5, within the daytime limit.
+
+**Acceptance Criteria:**
+- [x] Each member built, reviewed and snapshotted, or stopped with its reason on its card.
+- [x] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
+
+**Checks (review stop, 2026-11-24):** outcomes — TASK-001, 002, 003, 004, 005 approved (all five done, none stopped). Cross-task review (independent sub-agent, high): nothing material, 2 advisory dropped.
+
+---
+
+### TASK-005: README and LICENSE
+**Status:** COMPLETED  
+**Completed:** 2026-11-24  
+**Priority:** High  
+**Duration:** 0.5 day  
+**Category:** Backend  
+**Depends On:** TASK-003 (the Action's inputs are final), TASK-004 (the CLI's arguments are final)  
+**Summary:** The public README explains the two halves, the never-block rule, five-line setup, the safe fork pattern and the trust statement, and the repo carries an MIT licence.  
+**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-004`)  
+**Source:** BRIEF §1, §3, §5.8  
+**Questions:** none  
+**Review:** `/code-review` (high) — 4 material / 8 advisory, 2 rounds
+
+**Description:** The root `README.md` is the product's front page and the release check reads it (§5.8). It documents only what TASK-001–004 built. Ordered after them because inputs and flags are copied from `action.yml` and `runCli`'s usage text, not restated from memory.
+**Technical Constraints:** No secrets, and no example with a real token. The fork section is security guidance: it must never show `pull_request_target` checking out PR code, and it must say why.
+
+**Files and ordered work steps:**
+1. `README.md` (root):
+   - **What it is**: the record, the two halves (table from BRIEF §1).
+   - **Never blocks**: success/neutral only; teams may still require the check themselves.
+   - **Setup in five lines of YAML** (`on: pull_request`, `permissions: checks: write, contents: read`, `uses: <owner>/review-record@v1`). The record format, with the §2.1 example and a link to `schema/review-record.v1.json`. What the check shows (missing/invalid → neutral, stale warning).
+   - **Forks**: the default token is read-only. The safe pattern has two workflows. (1) On `pull_request`, upload the record as an artifact, with no write permissions. (2) On `workflow_run: completed`, with `permissions: checks: write, actions: read`, download that artifact with `actions/download-artifact` (`run-id: ${{ github.event.workflow_run.id }}`, `github-token`), and run review-record with `sha: ${{ github.event.workflow_run.head_sha }}`. Never check out or run PR code there. The artifact is untrusted data that the Action only parses. A plain warning that `pull_request_target` is risky and why.
+   - **CLI**: install with `npm i -g github:<owner>/review-record`; `validate` and `publish`, with the token via `GITHUB_TOKEN`.
+   - **Trust**: attested by the repo, not proven; anyone with write access can write the file.
+   - **Built with the AI Dev Workflow**: one line with a link. The URL is the owner's to give. Not given by the owner (2026-11-24): write it as a marked `<link>` placeholder.
+2. `LICENSE`: MIT, copyright line `Copyright (c) 2026 Peter Agada` (owner's default, 2026-11-24).
+3. `<owner>` stays a literal placeholder until the owner names the GitHub account (TASK-006 step 1). State that on the card when closing.
+
+**Acceptance Criteria:**
+- [x] Each §5.8 item is present, and a reviewer can tick them off from the headings: two halves, never-block, five-line YAML, fork caveat + safe pattern, trust statement, AI Dev Workflow line.
+- [x] Every input, output and flag in the README exists in `action.yml` / `runCli` usage. Nothing is documented that doesn't exist.
+- [x] No `pull_request_target` example that checks out PR code.
+- [x] `LICENSE` is MIT.
+
+**References:** BRIEF §1, §3, §5.8.
+
+**Build notes (2026-11-24):** `Ready:` read `stale (earlier members only): schema/review-record.v1.json` — re-checked: the card only links the schema, and its required set matches the §2.1 example in the README. `after TASK-004` premise checked in the tree: the inputs/outputs were copied from `action.yml` and the flags from `runCli`'s `USAGE_TEXT` (`validate <file>`; `publish <file> --repo --sha [--title] [--token]`); `npm run cli -- validate test/fixtures/brief-example.json` → `valid`. `<owner>` stays a literal placeholder in every snippet until the owner names the GitHub account (TASK-006 step 1); the AI Dev Workflow link is the marked `<link>` placeholder. `SYSTEM_MAP.md` lists `LICENSE` under *Not on the map* (the map check flagged it unclaimed).
+
+**Checks (review stop, 2026-11-24):** README read by the owner for the six §5.8 items; approved at *approve*.
+
+---
 
 ### TASK-004: The CLI — `review-record validate` and `publish`
 **Status:** COMPLETED  
