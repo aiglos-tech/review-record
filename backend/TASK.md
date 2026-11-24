@@ -23,7 +23,6 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
 0. TASK-007 · BUILD (batch: TASK-001 → 005) · —
-4. TASK-004 · BUILD · —
 5. TASK-005 · BUILD · —
 6. TASK-006 · SPEC · — (agent+human, no source)
 
@@ -55,42 +54,6 @@ One list, five cards: the members form a single dependency chain and share files
 - [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
 
 **References:** `skills/batch-build/SKILL.md`; the members' cards.
-
----
-
-### TASK-004: The CLI — `review-record validate` and `publish`
-**Status:** IN_PROGRESS  
-**Priority:** High  
-**Duration:** 0.5–1 day  
-**Category:** Backend  
-**Depends On:** TASK-003  
-**Summary:** `review-record validate <file>` checks a record locally, and `review-record publish <file> --repo o/r --sha <sha>` posts the same check the Action would.  
-**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-003`). Re-checked 2026-11-24 in BUILD against the earlier members' changes (`SYSTEM_MAP.md`, `dist/cli/*`, `src/bin/cli.ts`): `src/bin/cli.ts` is the placeholder step 2 replaces; `runReviewRecord(deps, { path, target })` and `ChecksClient` exist as the card assumes; `runAction` builds its client lazily inside the write, so `publish` does the same to stay identical; the stub's `dist/cli/index.js` already starts with the shebang. Card holds.  
-**Source:** BRIEF §2.3, §5.6  
-**Questions:** none  
-**Review:** `/code-review` (high) — 4 material / 9 advisory, 2 rounds. Fixed (round 1, tests seen red): a local absolute or `../` path was published in the check summary (a username, a home folder) → `displayPath` shows a normalised relative path, else the file name only, and the reader stays bound to the real file; a stray positional (often a token typed without `--token`) was echoed to stderr → the usage message gives a count only. Round 2 found the same two shapes at new sites (an unreadable file's EACCES message names the full local path; a token typed as `<file>` is published as the path) — findings on the previous round's fix end the loop → **card (c)**: one card fixes the shape once (repo-root-relative display via an injected cwd, read errors scrubbed, token-shaped positionals refused); **folds** onto it: `''` as `<file>`, an absolute in-repo path shown as a bare name, the parity test that cannot fail for valid records. TASK-003's fold taken: the never-fail guard now fails on `process.exitCode` anywhere but `src/bin/cli.ts` (seen red on a probe file). Left as **drop**: missing file publishes neutral (intended, same as the Action, §5.6); `--sha` / `--repo` shape not checked beyond the card (GitHub's 422/404 exits 1 honestly); `validate` ignores publish flags; `readRecordFile` duplicated in the two bins (6 lines, each composition root builds its reader); parse-error redaction is a no-op today. Structure gate: edges moved (cli entry → core, → github client); map check ✔ on a scratch index; render + approval due at the review stop.
-
-**Description:** The second entry point over the same core. `publish` calls `runReviewRecord` exactly as the Action does, so the two can't drift.
-
-**Technical Constraints:** Critical Rules 4 (flags parsed in `cli.ts` only), 8 (the CLI may exit non-zero: it is a local tool, not the check). Use `node:util` `parseArgs`, with no parser dependency (decided here, cheap to undo). Token from `--token` or env `GITHUB_TOKEN`. Help text recommends the env var, because a flag lands in shell history. The token is never printed.
-
-**Files and ordered work steps:**
-1. `src/cli.ts`: `runCli(argv: ReadonlyArray<string>, deps: { readonly readFile; readonly createClient: (token: string) => ChecksClient; readonly env: Readonly<Record<string, string | undefined>>; readonly out: (s: string) => void; readonly err: (s: string) => void }): Promise<number>` returns the exit code.
-   - `validate <file>` → prints `valid` and returns 0. Prints each error (or `file not found`) and returns 1.
-   - `publish <file> --repo <owner/name> --sha <sha> [--token <t>] [--title <pr title>]` → a usage error returns 2 with no API call (missing repo/sha/token, or a malformed `--repo`). Otherwise `runReviewRecord`, then print the conclusion and the check URL and return 0. A failed write prints the reason and returns 1.
-   - `--help` and no args print usage and return 0 or 2 respectively.
-2. `src/bin/cli.ts` (replaces TASK-003's stub): starts with `#!/usr/bin/env node`, builds the real deps, and sets `process.exitCode = await runCli(process.argv.slice(2), deps)`.
-3. Tests first, seen red: `test/cli.test.ts` covers validate valid/invalid/missing and publish happy path against a mocked client (asserting the same `CheckRunOutput` the Action produces for the same file and target, §5.6). It also covers each usage error with no client call, and the token absent from `out`/`err`.
-4. `npm run build`, and commit `dist/cli/index.js` + `dist/cli/package.json`. Check the first line of `dist/cli/index.js` is the shebang (the SPEC probe saw ncc keep it).
-5. `SYSTEM_MAP.md`: `cli entry` (`src/cli.ts`, `src/bin/cli.ts`) → core, → github client.
-
-**Acceptance Criteria:**
-- [x] `npm run cli -- validate test/fixtures/brief-example.json` prints `valid`, exit 0; an invalid fixture exits 1 with errors.
-- [x] `publish` against the mocked client sends the payload that `runAction` sends for the same file and SHA (§5.6).
-- [x] Missing `--repo`/`--sha`/token → exit 2, zero client calls.
-- [x] `node dist/cli/index.js validate <fixture>` works from outside the repo (the bundle is self-contained).
-
-**References:** BRIEF §2.3, §5.6.
 
 ---
 
@@ -173,6 +136,45 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-004: The CLI — `review-record validate` and `publish`
+**Status:** COMPLETED  
+**Completed:** 2026-11-24  
+**Priority:** High  
+**Duration:** 0.5–1 day  
+**Category:** Backend  
+**Depends On:** TASK-003  
+**Summary:** `review-record validate <file>` checks a record locally, and `review-record publish <file> --repo o/r --sha <sha>` posts the same check the Action would.  
+**Ready:** 2026-11-24 @ 88008fa — its premises rest on earlier batch members (`after TASK-003`). Re-checked 2026-11-24 in BUILD against the earlier members' changes (`SYSTEM_MAP.md`, `dist/cli/*`, `src/bin/cli.ts`): `src/bin/cli.ts` is the placeholder step 2 replaces; `runReviewRecord(deps, { path, target })` and `ChecksClient` exist as the card assumes; `runAction` builds its client lazily inside the write, so `publish` does the same to stay identical; the stub's `dist/cli/index.js` already starts with the shebang. Card holds.  
+**Source:** BRIEF §2.3, §5.6  
+**Questions:** none  
+**Review:** `/code-review` (high) — 4 material / 9 advisory, 2 rounds. Fixed (round 1, tests seen red): a local absolute or `../` path was published in the check summary (a username, a home folder) → `displayPath` shows a normalised relative path, else the file name only, and the reader stays bound to the real file; a stray positional (often a token typed without `--token`) was echoed to stderr → the usage message gives a count only. Round 2 found the same two shapes at new sites (an unreadable file's EACCES message names the full local path; a token typed as `<file>` is published as the path) — findings on the previous round's fix end the loop → **card (c)**: one card fixes the shape once (repo-root-relative display via an injected cwd, read errors scrubbed, token-shaped positionals refused); **folds** onto it: `''` as `<file>`, an absolute in-repo path shown as a bare name, the parity test that cannot fail for valid records. TASK-003's fold taken: the never-fail guard now fails on `process.exitCode` anywhere but `src/bin/cli.ts` (seen red on a probe file). Left as **drop**: missing file publishes neutral (intended, same as the Action, §5.6); `--sha` / `--repo` shape not checked beyond the card (GitHub's 422/404 exits 1 honestly); `validate` ignores publish flags; `readRecordFile` duplicated in the two bins (6 lines, each composition root builds its reader); parse-error redaction is a no-op today. Structure gate: edges moved (cli entry → core, → github client); map check ✔ on a scratch index; render + approval due at the review stop.
+
+**Description:** The second entry point over the same core. `publish` calls `runReviewRecord` exactly as the Action does, so the two can't drift.
+
+**Technical Constraints:** Critical Rules 4 (flags parsed in `cli.ts` only), 8 (the CLI may exit non-zero: it is a local tool, not the check). Use `node:util` `parseArgs`, with no parser dependency (decided here, cheap to undo). Token from `--token` or env `GITHUB_TOKEN`. Help text recommends the env var, because a flag lands in shell history. The token is never printed.
+
+**Files and ordered work steps:**
+1. `src/cli.ts`: `runCli(argv: ReadonlyArray<string>, deps: { readonly readFile; readonly createClient: (token: string) => ChecksClient; readonly env: Readonly<Record<string, string | undefined>>; readonly out: (s: string) => void; readonly err: (s: string) => void }): Promise<number>` returns the exit code.
+   - `validate <file>` → prints `valid` and returns 0. Prints each error (or `file not found`) and returns 1.
+   - `publish <file> --repo <owner/name> --sha <sha> [--token <t>] [--title <pr title>]` → a usage error returns 2 with no API call (missing repo/sha/token, or a malformed `--repo`). Otherwise `runReviewRecord`, then print the conclusion and the check URL and return 0. A failed write prints the reason and returns 1.
+   - `--help` and no args print usage and return 0 or 2 respectively.
+2. `src/bin/cli.ts` (replaces TASK-003's stub): starts with `#!/usr/bin/env node`, builds the real deps, and sets `process.exitCode = await runCli(process.argv.slice(2), deps)`.
+3. Tests first, seen red: `test/cli.test.ts` covers validate valid/invalid/missing and publish happy path against a mocked client (asserting the same `CheckRunOutput` the Action produces for the same file and target, §5.6). It also covers each usage error with no client call, and the token absent from `out`/`err`.
+4. `npm run build`, and commit `dist/cli/index.js` + `dist/cli/package.json`. Check the first line of `dist/cli/index.js` is the shebang (the SPEC probe saw ncc keep it).
+5. `SYSTEM_MAP.md`: `cli entry` (`src/cli.ts`, `src/bin/cli.ts`) → core, → github client.
+
+**Acceptance Criteria:**
+- [x] `npm run cli -- validate test/fixtures/brief-example.json` prints `valid`, exit 0; an invalid fixture exits 1 with errors.
+- [x] `publish` against the mocked client sends the payload that `runAction` sends for the same file and SHA (§5.6).
+- [x] Missing `--repo`/`--sha`/token → exit 2, zero client calls.
+- [x] `node dist/cli/index.js validate <fixture>` works from outside the repo (the bundle is self-contained).
+
+**References:** BRIEF §2.3, §5.6.
+
+**Checks (review stop, 2026-11-24):** structure gate approved by the owner at *approve* (map render); publish against a real repo is TASK-006. Owner approved with the two unfixed path/token findings carded.
+
+---
 
 ### TASK-003: The GitHub Action — checks client, run orchestration, `action.yml`, `dist/action`
 **Status:** COMPLETED  

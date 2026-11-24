@@ -69,4 +69,16 @@ describe('never fail', () => {
     const offenders = sourceFiles(src).filter((file) => /setFailed|process\.exit\(/.test(readFileSync(file, 'utf8')));
     expect(offenders).toEqual([]);
   });
+
+  // The CLI is a local tool and returns its exit code on purpose (Critical
+  // Rule 8), so its own bin is the one file allowed to set process.exitCode.
+  // Anywhere else — above all the Action's path — it would fail the job.
+  it('only the CLI bin sets process.exitCode', () => {
+    const src = fileURLToPath(new URL('../src', import.meta.url));
+    const cliBin = join(src, 'bin', 'cli.ts');
+    const offenders = sourceFiles(src)
+      .filter((file) => file !== cliBin)
+      .filter((file) => /process\.exitCode/.test(readFileSync(file, 'utf8')));
+    expect(offenders).toEqual([]);
+  });
 });

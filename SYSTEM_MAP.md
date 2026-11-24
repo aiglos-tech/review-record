@@ -11,16 +11,19 @@ Owned by the engineering side(s) — see the [permission table](./WORKFLOW.md#th
 
 ## Modules
 
-A thin Action entry over one core (TASK-001 to TASK-003). The core loads a record file through an injected reader, validates it, maps it to the check-run payload, and makes the one write through the injected Checks client. The CLI entry lands with TASK-004 as a second thin entry over the same core.
+Two thin entries — the Action and the CLI — over one core (TASK-001 to TASK-004). The core loads a record file through an injected reader, validates it, maps it to the check-run payload, and makes the one write through the injected Checks client. Both entries publish through the same `runReviewRecord`, so they cannot drift.
 
 ```mermaid
 graph LR
   Action["action entry<br/>inputs + event,<br/>build real deps"]
+  Cli["cli entry<br/>validate / publish,<br/>flags + env, exit code"]
   Core["core<br/>load + validate record,<br/>map to check run, publish<br/>(schema v1, types)"]
   Client["github client<br/>Checks API only"]
   GH[("GitHub REST API<br/>Checks")]
   Action --> Core
   Action --> Client
+  Cli --> Core
+  Cli --> Client
   Core --> Client
   Client --> GH
 ```
@@ -30,10 +33,11 @@ graph LR
 | Component | Responsibility | Paths | Depends on |
 |---|---|---|---|
 | action entry | Reads the Action's inputs and the event (head SHA from the PR, not the merge commit), masks the token, builds the real reader and client, calls `runReviewRecord`, reports outputs or a warning; never fails the job | `src/action.ts`, `src/bin/action.ts`, `action.yml` | core, github client |
+| cli entry | Parses `validate` / `publish` and their flags (`node:util` `parseArgs`), takes the token from `--token` or `GITHUB_TOKEN`, builds the real reader and client, calls `loadRecord` (validate) or `runReviewRecord` (publish), prints the outcome and returns an exit code — the one place allowed to exit non-zero, as a local tool | `src/cli.ts`, `src/bin/cli.ts` | core, github client |
 | core | Loads a record file through an injected reader, validates it against the v1 schema (`missing` / `invalid` / `valid`), maps that result to the check-run payload (`toCheckRun`, pure), and publishes it with one write through the injected client (`runReviewRecord`, never rejects); owns the schema and the record and payload types | `src/core/**`, `src/types.ts`, `schema/**` | github client |
 | github client | The one place that calls GitHub: `createCheckRun` over Octokit's `checks.create`, behind the `ChecksClient` interface. Checks API only — a Pulls read would need `pull-requests: read`, beyond the Action's declared permissions | `src/github/**` | GitHub REST API |
 
-**Not on the map:** `test/**`, `dist/**` (ncc output, generated from `src/bin/*`), `src/bin/cli.ts` (placeholder so the build runs; the CLI entry replaces it in TASK-004), project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
+**Not on the map:** `test/**`, `dist/**` (ncc output, generated from `src/bin/*`), project config (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`), `backend/**`, the workflow's own files (`adapters/**`, `skills/**`, `.claude/**`, `.githooks/**`, root `*.md`)
 **Outside services:** `GitHub REST API`
 
 > One row per node above. If a component's responsibility needs two sentences, it is probably two components. **Paths** are what the [map check](./adapters/system-map/README.md) matches against the code: a component no file matches, or a file no component claims, is drift.
