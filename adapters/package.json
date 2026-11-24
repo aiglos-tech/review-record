@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "commonjs",
+  "description": "Pins the workflow's .js adapters to CommonJS whatever the host project's root package.json declares; never delete it in a project whose root sets \"type\": \"module\". See adapters/board/README.md."
+}

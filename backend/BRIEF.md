@@ -1,0 +1,128 @@
+# review-record — build brief
+
+> **Who this is for:** the agent that builds `review-record`. You were not in the conversation that produced this. Everything you need is here. Where this brief is silent, ask; don't guess.
+> **Source of decisions:** AI Dev Workflow master, TASK-116 (business research), TASK-118 (this design), TASK-120 (hand-off and release). Decided with the owner, Peter Agada, 2026-10-22.
+
+---
+
+## 1. What this is, and why
+
+When an AI agent (or a person) changes code, someone reviews it. Today that review leaves almost no trace a team can rely on:
+- what was found;
+- how serious it was;
+- how many rounds it took;
+- whether every question the reviewer raised was answered.
+
+So "was this reviewed properly?" is a matter of trust.
+
+**`review-record` makes the review a record.** A reviewer writes a small JSON file. A GitHub Action publishes it on the pull request as a check: a table people can read, plus the same record as data that other tools can read.
+
+It is the **free half** of a two-part product:
+
+| Half | What it does | Where | Paid? |
+|---|---|---|---|
+| **review-record (this repo)** | Records the review on the pull request | GitHub, public, MIT | Free |
+| **review-gate (later, separate private repo)** | Blocks the task from moving to Done until a complete record exists | Jira / monday.com apps | Paid |
+
+**The one rule that protects the product: review-record never blocks anything.** The check it publishes concludes `success` or `neutral`, **never `failure`**. Blocking is what review-gate sells. Teams may still make the check required in their own branch protection; that's their choice, not ours.
+
+## 2. What to build
+
+### 2.1 The record format, version 1 — the core
+
+One JSON file, `review-record.json`, written by the reviewer. Publish a JSON Schema for it (`schema/review-record.v1.json`) and treat the schema as the contract: review-gate will depend on it.
+
+```json
+{
+  "schema": "review-record/v1",
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123…" },
+  "task_ref": "VOVO-123",
+  "reviewer": { "name": "Claude Code Review", "kind": "ai", "tier": "high" },
+  "rounds": 2,
+  "findings": [
+    { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
+    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "recorded" }
+  ],
+  "questions": [
+    { "asked_by": "peter", "question": "Why a new table instead of a column?", "answer": "History per change is needed for audits.", "answered": true }
+  ],
+  "recorded_at": "2026-10-22T10:00:00Z"
+}
+```
+
+Field rules:
+- `kind`: `human` or `ai`.
+- `tier`: free text; `high` / `medium` / `low` recommended.
+- `severity`: `material` (correctness, security, money, data integrity, a contract) or `advisory` (style, naming, minor).
+- `status`: `fixed` or `recorded`. A recorded material finding is allowed, but visible.
+- `task_ref`: optional; the issue key or item id the PR is for. If absent, read it from the PR title.
+- `head_sha`: the commit reviewed. If it doesn't match the PR's current head, show that clearly (the review is stale).
+- Unknown extra fields: allowed, and ignored.
+
+### 2.2 The GitHub Action
+
+A **JavaScript Action** (Node 20, no container), `action.yml` at the repo root, usable as:
+
+```yaml
+- uses: <owner>/review-record@v1
+  with:
+    path: review-record.json        # default
+```
+
+Behaviour:
+1. Read the file. If it's missing, publish a `neutral` check saying "No review recorded". Don't fail.
+2. Validate it against the schema. If it's invalid, publish a `neutral` check listing the errors. Don't fail.
+3. If valid, publish a **check run** named `review-record`:
+   - **`output.summary`**: a readable markdown table: reviewer and tier, rounds, findings by severity with fixed/recorded counts, questions answered out of total, stale-review warning if `head_sha` differs.
+   - **`output.text`**: the full record as a fenced `json` block, unchanged.
+   - Conclusion `success` when valid, otherwise `neutral`. **Never `failure`.**
+4. Needs only `checks: write` and `contents: read`.
+
+### 2.3 A small command-line tool
+
+For teams not using Actions, or for reviewers that run elsewhere:
+- `review-record validate <file>`: checks the file against the schema.
+- `review-record publish <file> --repo owner/name --sha <sha>`: posts the same check with a token.
+
+Same code as the Action, two entry points.
+
+## 3. Constraints
+
+- **Public and MIT.** It's the free, open half. No secrets, no customer data, no telemetry.
+- **Holds no data.** No server, no database: it runs in each team's own CI.
+- **Never blocks.** See §1.
+- **Pull requests from forks:** the default token is read-only there, so the check can't be written. Document it. Show the safe pattern: a second `workflow_run` workflow that publishes from the base repo. Warn plainly that `pull_request_target` is risky. Don't ship an unsafe default.
+- **Honesty about trust:** the record is *attested by the repo, not proven*. Anyone with write access could write a fake file. Say so in the README.
+- **Size:** keep `summary` and `text` well under 65,535 characters. Truncate the table with a "full record in text" note if a review is huge.
+- **Dependencies:** minimal. The Action should bundle into `dist/` (e.g. with `@vercel/ncc`), as GitHub Actions expect.
+
+## 4. Out of scope (don't build)
+
+- Any blocking, gating or failing.
+- The Jira and monday.com apps (review-gate, separate repo, later).
+- Importers that convert other reviewers' output (Claude Code Review, CodeRabbit) into this format. These come later as their own cards; design the schema so they're possible.
+- A hosted GitHub App.
+
+## 5. Acceptance criteria (the release check uses exactly these)
+
+1. The schema file exists, is valid JSON Schema, and the example in §2.1 validates against it.
+2. With a valid file, the Action posts a `review-record` check that concludes **success**, shows the table, and carries the record in `text`. The JSON from `text` parses and equals the input.
+3. With a **missing** file, and with an **invalid** file (errors listed), it posts a **neutral** check. Never failure.
+4. A stale `head_sha` shows a visible warning.
+5. **No code path can conclude `failure`.** Asserted by a test.
+6. The CLI's `validate` and `publish` work the same way; `publish` is tested against a mocked API.
+7. Tests are seen **failing before** the code that makes them pass. Each test that guards a fix is shown red first.
+8. The README explains the two halves, the never-block rule, setup in five lines of YAML, the fork caveat, and the trust statement. It also mentions it's built with the AI Dev Workflow (one line, with a link).
+9. A **real run** on a private test pull request in one of the owner's repos (vovo-spaces or agada-tech-platform), with screenshots or the check's URL recorded.
+
+## 6. How this repo works
+
+- It's set up with the **AI Dev Workflow**: SPEC/BUILD modes, task cards, the review gate, the questions gate, *approve* before every commit. Follow it.
+- **First session (SPEC):** read this brief, then file the cards in `TASK.md`, each one buildable without guessing. Suggested order:
+  1. schema + validation;
+  2. Action;
+  3. CLI;
+  4. README;
+  5. real-run check.
+- **The repo stays private** until the owner's release check passes. **Never make it public, tag a release, or publish to the Marketplace yourself.** Those are the owner's commands.
+- **When the cards are done,** tell the owner. He takes it to the AI Dev Workflow master for an acceptance pass against §5. Findings come back as a list for you to turn into cards.

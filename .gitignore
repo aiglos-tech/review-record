@@ -1,0 +1,4 @@
+**/batches/TASK-*.md
+.env
+.env.local
+.env.*.local
