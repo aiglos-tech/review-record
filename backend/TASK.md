@@ -49,7 +49,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ## TODO
 
 ### TASK-025: The record-only stale exception works in the fork setup
-**Status:** TODO
+**Status:** IN_PROGRESS
 **Priority:** Normal
 **Duration:** 1 hour
 **Category:** Integration
@@ -58,7 +58,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 8f4b622 — README and `run.ts` read at HEAD; open choice settled by SPEC (below)
 **Source:** TASK-024 cross-task review (card (d), accepted by the owner at its review stop)
 **Questions:** none
-**Review:** —
+**Review:** self-review skill (medium) — none, 1 round (lanes A, B, E; 2 advisory dropped: a non-root record could also match by downloading to its folder, and a hostile artifact's extra files land in the empty workspace — the Action reads one path, as it did in the old subfolder)
 
 **Description:** TASK-022 clears the stale warning when GitHub's compare lists only the record file. It matches `files[0] === repoRelative(result.path)` in `src/core/run.ts` (`recordOnlySince`, `repoRelative` at l.44). In the fork pattern (README → Forks) the publish workflow downloads the artifact into `review-record-artifact/` and passes `path: review-record-artifact/review-record.json`, but compare lists `review-record.json`, so it never matches and every record committed last shows **Stale review**. The README says so today (end of `## Forks`). That publish workflow's `permissions:` also lacks `contents: read`, which the compare read needs on a private repo.
 
@@ -69,6 +69,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: README → Forks: the upload job uploads `path: review-record.json`; the publish job sets `path: review-record-artifact` on download, and `path: review-record-artifact/review-record.json` on the Action; permissions are `checks: write`, `actions: read`; the "always shown as a **Stale review**" paragraph follows the safety note.
 - checked: a single uploaded file is stored at the artifact's root, so downloading it to the workspace gives `./review-record.json`.
 - untested: the fork workflows on GitHub, and that compare in the base repo resolves a fork's commit SHAs. Neither can run here; a real fork run is not in TASK-006. If it fails in use, the warning stays (the safe side), and a report reopens this.
+- BUILD (2026-11-25): stamp `ready` per the listing; no earlier member touched `README.md` (TASK-026: `package.json`, `package-lock.json`, `test/package.test.ts`). Premises re-read in the working tree: unchanged.
 - limit: a record kept at a non-root path (`reviews/r.json`) is uploaded as `r.json` and still never matches. State it in one sentence; not worth an input until someone hits it.
 
 **Technical Constraints:** docs only; no source, no `action.yml` change. The publish job must still never check out the pull request's code: the workspace holds only the artifact. Tier **medium**.
@@ -80,16 +81,18 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 4. Lint the two YAML blocks (`npx --yes yaml-lint` or `node -e` with a YAML parser already in `node_modules`, if any; else read them by eye) and say which was used.
 
 **Acceptance Criteria:**
-- [ ] In the fork setup as the README shows it, the Action reads `review-record.json`, the path compare lists, so a record committed on its own is not shown as stale.
-- [ ] The publish workflow grants `contents: read` and still has no checkout.
-- [ ] The non-root limit is stated.
+- [x] In the fork setup as the README shows it, the Action reads `review-record.json`, the path compare lists, so a record committed on its own is not shown as stale.
+- [x] The publish workflow grants `contents: read` and still has no checkout.
+- [x] The non-root limit is stated.
+
+**Built (2026-11-25):** step 4's YAML lint was by eye: no YAML parser in `node_modules` or Python, and fetching `yaml-lint` with `npx` was refused by the session's permissions. The change removes two `path:` keys and adds one key at the indentation of its siblings; lane B also read both blocks as valid.
 
 **References:** TASK-022; `src/core/run.ts`; README → Forks; batch report `backend/batches/TASK-024.md`.
 
 ---
 
 ### TASK-027: Batch D — no runtime dependencies, fork setup record-only exception (TASK-026, TASK-025)
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** Normal  
 **Duration:** 2 hours (human pace; does not size the batch)  
 **Category:** Backend  
@@ -114,42 +117,6 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
 
 **References:** `skills/batch-build/SKILL.md`; the members' cards.
-
----
-
-### TASK-026: `npx review-record` installs no runtime dependencies it never uses
-**Status:** TODO
-**Priority:** Normal
-**Duration:** 1 hour
-**Category:** Infrastructure
-**Depends On:** None
-**Summary:** `@actions/core`, `@actions/github`, `ajv` and `ajv-formats` move to `devDependencies`, so `npx review-record` installs only the self-contained bundle and starts faster.
-**Ready:** 2026-11-25 @ 8f4b622 — packed CLI run with no `node_modules` (below)
-**Source:** TASK-021 review (card (d), accepted by the owner at the TASK-024 review stop)
-**Questions:** none
-**Review:** —
-
-**Readiness (SPEC, 2026-11-25 @ 8f4b622):**
-- checked: `package.json` l.28–33 lists exactly the four packages under `dependencies`.
-- checked: `npm pack --pack-destination <scratch>`, extracted, then `node <scratch>/package/dist/cli/index.js validate test/fixtures/brief-example.json` run from `/tmp` (no `node_modules` above it) → `valid`, exit 0. The tarball holds only `LICENSE`, `README.md`, `package.json`, `dist/` and `schema/`. So the bundle needs none of the four at run time.
-- untested: that `npm run build` leaves `dist/` byte-identical after the move (ncc resolves from `node_modules`, which `devDependencies` still fill). Step 3 checks it; a changed bundle is a stop.
-
-**Description:** `package.json` (l.28–33) lists the four packages under `dependencies`, so `npx` installs them. Both entry points are bundled by ncc into `dist/` and need none of them at run time (TASK-021's reviewer ran the CLI from the packed tarball with no `node_modules`). Best done before the first `npm publish`.
-
-**Technical Constraints:** dependency change, no source change. The Action runs `dist/action/index.js` with no install, so it is unaffected. Lockfile changes with it.
-
-**Files and ordered work steps:**
-1. `package.json`: move the four packages from `dependencies` to `devDependencies`; `npm install` to refresh `package-lock.json`.
-2. `test/package.test.ts`: assert `dependencies` is absent or empty. Seen red first.
-3. `npm run build`; confirm `dist/` is byte-identical (the bundle must not change).
-4. `npm pack`, extract to a scratch folder, run `node <extracted>/package/dist/cli/index.js validate test/fixtures/brief-example.json` → `valid`.
-5. `npm test`, `npm run typecheck`.
-
-**Acceptance Criteria:**
-- [ ] `package.json` has no runtime `dependencies`; a test asserts it.
-- [ ] `dist/` unchanged by the rebuild; the packed CLI prints `valid`.
-
-**References:** TASK-021; `package.json`.
 
 ---
 
@@ -246,6 +213,47 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-026: `npx review-record` installs no runtime dependencies it never uses
+**Status:** COMPLETED
+**Completed:** 2026-11-25
+**Priority:** Normal
+**Duration:** 1 hour
+**Category:** Infrastructure
+**Depends On:** None
+**Summary:** `@actions/core`, `@actions/github`, `ajv` and `ajv-formats` move to `devDependencies`, so `npx review-record` installs only the self-contained bundle and starts faster.
+**Ready:** 2026-11-25 @ 8f4b622 — packed CLI run with no `node_modules` (below)
+**Source:** TASK-021 review (card (d), accepted by the owner at the TASK-024 review stop)
+**Questions:** none
+**Review:** self-review skill (medium) — none, 1 round (lanes A, B, E; advisory dropped: a `null` `dependencies` would make the new test throw, which still fails it, and npm rejects such a manifest)
+
+**User's checks (2026-11-25):** none beyond the diff; approved at the batch TASK-027 review stop.
+
+**Readiness (SPEC, 2026-11-25 @ 8f4b622):**
+- checked: `package.json` l.28–33 lists exactly the four packages under `dependencies`.
+- checked: `npm pack --pack-destination <scratch>`, extracted, then `node <scratch>/package/dist/cli/index.js validate test/fixtures/brief-example.json` run from `/tmp` (no `node_modules` above it) → `valid`, exit 0. The tarball holds only `LICENSE`, `README.md`, `package.json`, `dist/` and `schema/`. So the bundle needs none of the four at run time.
+- untested: that `npm run build` leaves `dist/` byte-identical after the move (ncc resolves from `node_modules`, which `devDependencies` still fill). Step 3 checks it; a changed bundle is a stop.
+- BUILD 2026-11-25 (batch TASK-027, first member): listing reads `ready`; no earlier member, no `after TASK-x` premise. Plane sync pending (no repo-root `.env`).
+- BUILD: the lockfile change is only the root entry moving the four to `devDependencies` and `"dev": true` on their transitive entries; no version changed. `npm test` 235 passed, `npm run typecheck` clean. Structure gate: not structural (no component or edge moved).
+
+**Description:** `package.json` (l.28–33) lists the four packages under `dependencies`, so `npx` installs them. Both entry points are bundled by ncc into `dist/` and need none of them at run time (TASK-021's reviewer ran the CLI from the packed tarball with no `node_modules`). Best done before the first `npm publish`.
+
+**Technical Constraints:** dependency change, no source change. The Action runs `dist/action/index.js` with no install, so it is unaffected. Lockfile changes with it.
+
+**Files and ordered work steps:**
+1. `package.json`: move the four packages from `dependencies` to `devDependencies`; `npm install` to refresh `package-lock.json`.
+2. `test/package.test.ts`: assert `dependencies` is absent or empty. Seen red first.
+3. `npm run build`; confirm `dist/` is byte-identical (the bundle must not change).
+4. `npm pack`, extract to a scratch folder, run `node <extracted>/package/dist/cli/index.js validate test/fixtures/brief-example.json` → `valid`.
+5. `npm test`, `npm run typecheck`.
+
+**Acceptance Criteria:**
+- [x] `package.json` has no runtime `dependencies`; a test asserts it (`test/package.test.ts` → *has no runtime dependencies*, seen red first: 1 failed, then green).
+- [x] `dist/` unchanged by the rebuild (sha256 of all 4 files identical before and after `npm run build`); the packed CLI prints `valid` (extracted tarball, run from the scratchpad with no `node_modules` above it, exit 0; packed `package.json` has no `dependencies`).
+
+**References:** TASK-021; `package.json`.
+
+---
 
 ### TASK-024: Batch C — 403 wording, schema URL, npm package, record-only commit not stale, agent README block (TASK-018, TASK-020, TASK-021, TASK-022, TASK-023)
 **Status:** COMPLETED  

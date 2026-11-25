@@ -20,4 +20,11 @@ describe('package.json', () => {
     // Exact, not "contains": an extra entry such as `src/` would ship code users never run.
     expect(packageJson()['files']).toEqual(['dist/', 'schema/']);
   });
+
+  // ncc inlines every import into dist/, so the published CLI needs nothing at run time.
+  // A runtime dependency would only make `npx review-record` download packages it never loads.
+  it('has no runtime dependencies', () => {
+    const deps = packageJson()['dependencies'];
+    expect(deps === undefined || Object.keys(deps as object).length === 0).toBe(true);
+  });
 });
