@@ -10,7 +10,11 @@ export type ActionDeps = {
   readonly createClient: (token: string) => ChecksClient;
 };
 
+// Shown only on a 403: that is what a read-only token gets (a fork's
+// pull_request run). On a server error, a bad `sha` or an empty token the hint
+// would send the user to the wrong fix.
 const FORK_HINT = 'On pull requests from forks the token is read-only, so the check cannot be written — see README → Forks.';
+const FORBIDDEN = 403;
 
 function stringOr(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
@@ -68,11 +72,12 @@ export async function runAction(deps: ActionDeps): Promise<void> {
     if (result.published) {
       core.info(`review-record: published the ${result.conclusion} check: ${result.checkUrl ?? ''}`);
     } else {
-      core.warning(redact(`review-record: the check was not published (${result.error ?? 'unknown error'}). ${FORK_HINT}`, token));
+      const hint = result.status === FORBIDDEN ? ` ${FORK_HINT}` : '';
+      core.warning(redact(`review-record: the check was not published (${result.error ?? 'unknown error'}).${hint}`, token));
     }
   } catch (error: unknown) {
     const message = publishedUrl === undefined
-      ? `review-record: nothing was published (${messageOf(error)}). ${FORK_HINT}`
+      ? `review-record: nothing was published (${messageOf(error)}).`
       : `review-record: the check was published (${publishedUrl}), but reporting the result failed (${messageOf(error)}).`;
     core.warning(redact(message, token));
   }

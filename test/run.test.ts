@@ -81,6 +81,30 @@ describe('runReviewRecord', () => {
     expect(result).toEqual({ conclusion: 'success', published: false, error: 'Resource not accessible by integration' });
   });
 
+  it('passes the HTTP status of a refused write through, so the Action can tell a read-only token apart', async () => {
+    const client: ChecksClient = {
+      async createCheckRun() {
+        throw Object.assign(new Error('Resource not accessible by integration'), { status: 403 });
+      },
+    };
+
+    const result = await runReviewRecord({ readFile: async () => VALID, client }, { path: 'review-record.json', target: TARGET });
+
+    expect(result).toEqual({ conclusion: 'success', published: false, error: 'Resource not accessible by integration', status: 403 });
+  });
+
+  it('carries no status when the error has no numeric one', async () => {
+    const client: ChecksClient = {
+      async createCheckRun() {
+        throw Object.assign(new Error('odd'), { status: '403' });
+      },
+    };
+
+    const result = await runReviewRecord({ readFile: async () => VALID, client }, { path: 'review-record.json', target: TARGET });
+
+    expect(result).not.toHaveProperty('status');
+  });
+
   it('still publishes neutral when the reader rejects', async () => {
     const { client, runs } = recordingClient();
 

@@ -46334,6 +46334,13 @@ function toCheckRun(result, target) {
 function run_messageOf(error) {
     return error instanceof Error ? error.message : String(error);
 }
+// Duck-typed so the core never imports Octokit: the client seam stays an
+// interface, and any client that throws a numeric status is understood.
+function statusOf(error) {
+    return typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+        ? error.status
+        : undefined;
+}
 // Shared by the Action and the CLI, so both publish the same check. Everything
 // is computed before the single write, so a failure before it changes nothing
 // on GitHub. Never rejects: a rejected promise reaching an entry point could
@@ -46348,14 +46355,19 @@ async function runReviewRecord(deps, input) {
         return { conclusion, published: true, checkUrl: htmlUrl };
     }
     catch (error) {
-        return { conclusion, published: false, error: run_messageOf(error) };
+        const status = statusOf(error);
+        return { conclusion, published: false, error: run_messageOf(error), ...(status === undefined ? {} : { status }) };
     }
 }
 
 ;// CONCATENATED MODULE: ./src/action.ts
 
 
+// Shown only on a 403: that is what a read-only token gets (a fork's
+// pull_request run). On a server error, a bad `sha` or an empty token the hint
+// would send the user to the wrong fix.
 const FORK_HINT = 'On pull requests from forks the token is read-only, so the check cannot be written — see README → Forks.';
+const FORBIDDEN = 403;
 function stringOr(value) {
     return typeof value === 'string' && value !== '' ? value : undefined;
 }
@@ -46404,12 +46416,13 @@ async function runAction(deps) {
             core.info(`review-record: published the ${result.conclusion} check: ${result.checkUrl ?? ''}`);
         }
         else {
-            core.warning(redact(`review-record: the check was not published (${result.error ?? 'unknown error'}). ${FORK_HINT}`, token));
+            const hint = result.status === FORBIDDEN ? ` ${FORK_HINT}` : '';
+            core.warning(redact(`review-record: the check was not published (${result.error ?? 'unknown error'}).${hint}`, token));
         }
     }
     catch (error) {
         const message = publishedUrl === undefined
-            ? `review-record: nothing was published (${action_messageOf(error)}). ${FORK_HINT}`
+            ? `review-record: nothing was published (${action_messageOf(error)}).`
             : `review-record: the check was published (${publishedUrl}), but reporting the result failed (${action_messageOf(error)}).`;
         core.warning(redact(message, token));
     }

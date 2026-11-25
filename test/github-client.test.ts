@@ -64,4 +64,13 @@ describe('createChecksClient', () => {
 
     await expect(client.createCheckRun('o', 'r', RUN)).rejects.toThrow(/Resource not accessible/);
   });
+
+  // The Action shows the fork hint only on a 403, read from this field: if an
+  // Octokit upgrade or a wrapper dropped it, the hint would vanish silently.
+  it.each([403, 422, 500])('rejects with the numeric HTTP status (%i) the core reads', async (status) => {
+    const { fetch } = stubFetch(status, { message: 'refused' });
+    const client = createChecksClient('tok', { fetch });
+
+    await expect(client.createCheckRun('o', 'r', RUN)).rejects.toMatchObject({ status });
+  });
 });

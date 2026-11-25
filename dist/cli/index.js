@@ -36214,6 +36214,13 @@ function toCheckRun(result, target) {
 function run_messageOf(error) {
     return error instanceof Error ? error.message : String(error);
 }
+// Duck-typed so the core never imports Octokit: the client seam stays an
+// interface, and any client that throws a numeric status is understood.
+function statusOf(error) {
+    return typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+        ? error.status
+        : undefined;
+}
 // Shared by the Action and the CLI, so both publish the same check. Everything
 // is computed before the single write, so a failure before it changes nothing
 // on GitHub. Never rejects: a rejected promise reaching an entry point could
@@ -36228,7 +36235,8 @@ async function runReviewRecord(deps, input) {
         return { conclusion, published: true, checkUrl: htmlUrl };
     }
     catch (error) {
-        return { conclusion, published: false, error: run_messageOf(error) };
+        const status = statusOf(error);
+        return { conclusion, published: false, error: run_messageOf(error), ...(status === undefined ? {} : { status }) };
     }
 }
 

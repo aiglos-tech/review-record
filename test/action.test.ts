@@ -118,10 +118,10 @@ describe('runAction', () => {
     expect(outputs(fake)).toEqual({ conclusion: 'success', 'check-url': 'https://github.com/owner/name/runs/1' });
   });
 
-  it('warns with the fork hint when the check could not be published', async () => {
+  it('warns with the fork hint when the write is refused with a 403 (a read-only token)', async () => {
     const client: ChecksClient = {
       async createCheckRun() {
-        throw new Error('Resource not accessible by integration');
+        throw Object.assign(new Error('Resource not accessible by integration'), { status: 403 });
       },
     };
     const fake = fakeAction({ inputs: { token: TOKEN }, file: VALID, client });
@@ -134,6 +134,48 @@ describe('runAction', () => {
     expect(warnings[0]).toContain('README');
     expect(warnings[0]).toMatch(/fork/i);
     expect(outputs(fake)['check-url']).toBe('');
+  });
+
+  it.each([
+    [500, 'Server Error'],
+    [422, 'No commit found for SHA: nope'],
+  ])('leaves the fork hint out when the write fails with a %i', async (status, message) => {
+    const client: ChecksClient = {
+      async createCheckRun() {
+        throw Object.assign(new Error(message), { status });
+      },
+    };
+    const fake = fakeAction({ inputs: { token: TOKEN }, file: VALID, client });
+
+    await runAction(fake.deps);
+
+    const warnings = argsOf(fake, 'warning').map(([m]) => String(m));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain(message);
+    expect(warnings[0]).not.toMatch(/fork/i);
+    expect(warnings[0]).not.toContain('README');
+  });
+
+  it('leaves the fork hint out when the client cannot be built (an empty token)', async () => {
+    const fake = fakeAction({ inputs: {}, file: VALID, createClientThrows: true });
+
+    await runAction(fake.deps);
+
+    const warnings = argsOf(fake, 'warning').map(([m]) => String(m));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).not.toMatch(/fork/i);
+    expect(warnings[0]).not.toContain('README');
+  });
+
+  it('leaves the fork hint out when an unexpected error stops the run before the write', async () => {
+    const fake = fakeAction({ inputs: { token: TOKEN }, file: VALID, repoThrows: true });
+
+    await runAction(fake.deps);
+
+    const warnings = argsOf(fake, 'warning').map(([m]) => String(m));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('nothing was published');
+    expect(warnings[0]).not.toMatch(/fork/i);
   });
 
   it('still reads the record and reports its conclusion when the client cannot be built (an empty token)', async () => {

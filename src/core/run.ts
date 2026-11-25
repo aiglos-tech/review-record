@@ -20,10 +20,22 @@ export type RunResult = {
   readonly published: boolean;
   readonly checkUrl?: string;
   readonly error?: string;
+  // The HTTP status of a failed write, when the client gave one. The Action
+  // needs it to tell a read-only token (403, e.g. a fork) from a server error
+  // or a bad commit, which a fork hint would only mislead about.
+  readonly status?: number;
 };
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+// Duck-typed so the core never imports Octokit: the client seam stays an
+// interface, and any client that throws a numeric status is understood.
+function statusOf(error: unknown): number | undefined {
+  return typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'
+    ? error.status
+    : undefined;
 }
 
 // Shared by the Action and the CLI, so both publish the same check. Everything
@@ -39,6 +51,7 @@ export async function runReviewRecord(deps: RunDeps, input: RunInput): Promise<R
     const { htmlUrl } = await deps.client.createCheckRun(input.target.owner, input.target.repo, run);
     return { conclusion, published: true, checkUrl: htmlUrl };
   } catch (error: unknown) {
-    return { conclusion, published: false, error: messageOf(error) };
+    const status = statusOf(error);
+    return { conclusion, published: false, error: messageOf(error), ...(status === undefined ? {} : { status }) };
   }
 }

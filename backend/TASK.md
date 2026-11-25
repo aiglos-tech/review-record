@@ -22,12 +22,9 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-0. TASK-016 · BUILD · — batch B: TASK-017, TASK-008, TASK-010, TASK-011 (TASK-015 approved; ready to start)
-3. TASK-017 · BUILD · — (in batch B, first: v1 contract narrowing; owner's yes 2026-11-25)
-4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
-5. TASK-010 · BUILD · — (owner decided 2026-11-25)
-6. TASK-011 · BUILD · — (owner decided 2026-11-25)
-7. TASK-006 · SPEC · — (agent+human, no source; last, on the finished code)
+1. TASK-018 · BUILD · — (from TASK-011's review; placement to confirm)
+2. TASK-019 · BUILD · — (from TASK-010's review; reproduce first; placement to confirm)
+3. TASK-006 · SPEC · — (agent+human, no source; last, on the finished code)
 
 _Order changed 2026-11-25 (after TASK-012): TASK-014 placed second, behind the Critical schema change._
 _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 move from SPEC to BUILD; TASK-006 (the real run) runs last, so it tests the finished code._
@@ -36,82 +33,66 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ## TODO
 
-### TASK-017: `head_sha` must be a hex commit SHA
-**Status:** COMPLETED  
-**Completed:** 2026-11-25  
-**Priority:** High  
-**Duration:** 1–2 hours  
+### TASK-018: Name both causes of a 403 in the "cannot write the check" warning
+**Status:** TODO  
+**Priority:** Normal  
+**Duration:** 1 hour  
 **Category:** Backend  
 **Depends On:** None  
-**Summary:** A record whose `pr.head_sha` is not hexadecimal (`main`, or a SHA with a trailing newline) is invalid, with a plain error, instead of passing and always showing as stale.  
-**Ready:** 2026-11-25 @ ef3ca1c — hex pattern probed on a schema copy; brief example conflict found and settled by the owner (below)  
-**Source:** fixes TASK-009 (review finding, verdict *card (d)*, owner said yes at TASK-015's review stop, 2026-11-25)  
-**Questions:** none  
-**Review:** /code-review (high) — 0 material / 3 advisory, 1 round. Left: no length cap on `head_sha` (drop — the card narrows the character set only, and a doubled SHA is a hypothetical edge; the owner can still ask for `{1,64}` before v1 is tagged); the hex pattern repeated as a constant in `validate-record.ts` (drop — matches `NOT_BLANK_PATTERN`, and the exact-message tests catch drift); CLI `publish --sha` is free text (pre-existing, out of scope; drop — GitHub's API refuses a non-SHA `head_sha`, so no misleading check is posted)
-**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the owner accepted no upper length on `head_sha` (drop); optional local validate check not run by the user; suite 210 green at the end of the batch  
-
-**Description:** Since TASK-009, `pr.head_sha` only has to be non-blank (`pattern: "\\S"`). A branch name or a SHA with stray whitespace validates, and `isStale` in `src/core/to-check-run.ts` (~l.61) then compares it with the PR's head and always reports the review as stale. That is a misleading check, not a useful one. Tightening the pattern is a narrowing of v1, so it must land before v1 is tagged (ARCHITECT → Contract stability); after that it would be a v2.
-
-**Technical Constraints:** v1 is edited in place (same reasoning as TASK-013's SESSION_LOG entry: nothing is tagged yet). Keep the existing rule that a shorter-than-7 prefix still validates but shows as stale — only the character set narrows. One error per bad value, as TASK-013/TASK-009 established (no second keyword beside the pattern).
-
-**Build check (BUILD, 2026-11-25):** listing read `ready`, first member, nothing earlier to re-check; no `after TASK-x` premises.
-
-**Readiness (SPEC, 2026-11-25 @ ef3ca1c):**
-- **Premise failure found and settled.** The brief's §2.1 example has `"head_sha": "abc123…"`, ellipsis included, and §5.1 requires it to validate. TASK-001 had left out a hex pattern for exactly that reason, so a hex rule alone would turn §5.1 red. **Owner's decision (2026-11-25):** the example gets a real 40-character SHA, `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b`. BRIEF §2.1 is updated, and its `head_sha` rule now says hex only, with a revision note at the top. The steps below carry the change into the fixture and the README.
-- checked: on a copy of the current schema with `pattern: "^[0-9a-fA-F]+$"`, under Ajv2020 strict + `allErrors` (scratch probe):
-  - Valid: the new example SHA, `ABC1234`, `abc`.
-  - Invalid, with exactly one error each (`/pr/head_sha … must match pattern`): `main`, `abc1234\n`, ` abc1234`, `""`, `abc123…`.
-- checked, the uses of `abc123…`:
-  - `test/fixtures/brief-example.json:3` (must stay the brief example verbatim).
-  - `test/load-record.test.ts:54`, which expects `'abc123…'`.
-  - `test/to-check-run.test.ts:119`, whose test name mentions it. It still holds, because the new SHA differs from the test `HEAD` (`abc1234def5678…`), so the example still shows as stale.
-  - `README.md:78`.
-  - `abc123` (no ellipsis) in `test/support/build-record.ts:8` and three invalid fixtures is already hex, so no change.
-- checked: README lines 102–103 describe `head_sha`. Line 103 lists it among the "must not be blank" fields, which stays true but becomes redundant.
-- checked: the board did not read this card's paths, because the header said `Work steps`. Renamed to `Files and ordered work steps`, so the listing can tell when the card goes stale.
-
-**Files and ordered work steps:**
-1. `schema/review-record.v1.json` → `properties.pr.properties.head_sha`: replace `"pattern": "\\S"` with `"pattern": "^[0-9a-fA-F]+$"`; update its `description` (hex characters only; full SHA or a prefix of at least 7; shorter shows stale). This also rejects `""` and whitespace, so blank is still covered. Keep the words `at least 7 characters`: `test/schema.test.ts:186` checks for them.
-2. `src/core/validate-record.ts` → `describeMessage`: add a case so a failed pattern equal to that hex pattern reads `must be a hexadecimal commit SHA` (follow the `NOT_BLANK_PATTERN` constant's shape).
-3. `test/fixtures/brief-example.json:3`: `head_sha` → `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b` (the BRIEF §2.1 example verbatim). `test/load-record.test.ts:54`: expect the new SHA. `test/to-check-run.test.ts:119`: rename the test, dropping `(abc123…)`.
-4. `test/schema.test.ts`:
-   - The `/pr/head_sha` row in the blank-field table (l.137) now expects the hex message, not `must not be blank`.
-   - Add cases: `main`, `abc1234\n` and ` abc1234` rejected with one error each; `ABC1234` and a 40-char SHA accepted; `abc` still accepted (stale is handled elsewhere).
-   - The `empty head_sha` row (l.83) still rejects.
-   - Seen red first.
-5. `README.md:78`: the example's `head_sha` → the new SHA. Line 102: say hex characters only. Line 103: drop `head_sha` from the not-blank list, since the hex rule covers it.
-6. `npm run build` (both bundles embed the schema).
-
-**Acceptance Criteria:**
-- [x] `head_sha: "main"` → neutral check, one error `/pr/head_sha must be a hexadecimal commit SHA`.
-- [x] A full or 7+ character hex SHA, either case, validates; a shorter hex prefix still validates and shows stale.
-- [x] Tests seen red before the schema change; `npm test` and `npm run typecheck` green; `dist/` rebuilt.
-
-**References:** TASK-009 card (its `Review:` line); `schema/review-record.v1.json`; `src/core/validate-record.ts`; BRIEF §2.1.
-
----
-
-### TASK-016: Batch B — hex head_sha, size cap, HTML escaping, fork hint (TASK-017, TASK-008, TASK-010, TASK-011)
-**Status:** IN_PROGRESS  
-**Priority:** High  
-**Duration:** 1–1.5 days (human pace; does not size the batch)  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** One unattended BUILD of the hex-only `head_sha` rule, the record size cap, HTML escaping on the check page and the 403-only fork hint, reviewed and approved once at the end.  
-**Batch:** TASK-017, TASK-008, TASK-010, TASK-011  
-**Widened:** 2026-11-25 — TASK-017 joined, first in the list, on the owner's yes. It is a v1 contract narrowing, shares only `dist/` with the other members, and keeps the batch at 4, within the cap of 5. TASK-015 is approved and committed (`ef3ca1c`), so this batch can start. Members re-checked at `ef3ca1c` (each card's `Ready:` line).  
+**Summary:** When GitHub refuses the check with a 403, the warning names both causes, a fork's read-only token or a job without `checks: write`, instead of only forks.  
+**Source:** TASK-011 review (card d — owner said yes at the TASK-016 review stop)  
 **Questions:** none  
 **Review:** —
 
-**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the second half. **Starts after TASK-015 is approved**, because it shares `dist/` with every TASK-015 member, and TASK-008 and TASK-010 edit `src/core/to-check-run.ts`, which TASK-013 rewrites. Readiness and the cards left out are as on TASK-015. Before this batch starts, the listing must read `ready` for each member. TASK-013's changes will make some stale, and the members' brief re-checks only what changed.
+**Description:** Since TASK-011, the Action adds `FORK_HINT` only when the write fails with a 403. A same-repo workflow whose `permissions:` block leaves out `checks: write` also gets a 403 ("Resource not accessible by integration"), and is told about forks, which is the wrong fix. The hint should name both causes.
+
+**Technical Constraints:** wording only; the 403-only rule from TASK-011 stays. The token stays redacted. Never-block unchanged.
+
+**Files and ordered work steps:**
+1. `test/action.test.ts` → the test "warns with the fork hint when the write is refused with a 403" (l.121): also assert the warning names `checks: write`. Seen red first.
+2. `src/action.ts` → `FORK_HINT` (l.17): reword to name both causes, e.g. *"The token cannot write checks: on a pull request from a fork it is read-only (see README → Forks); otherwise give the job `permissions: checks: write`."* Rename the constant if it no longer fits (e.g. `FORBIDDEN_HINT`), and update its comment.
+3. `README.md` → `## Forks` (l.118) or the permissions section: add one sentence that a missing `checks: write` gives the same warning. Discover the permissions section under `README.md` first.
+4. `npm test`, `npm run typecheck`, `npm run build` (refreshes `dist/`).
 
 **Acceptance Criteria:**
-- [ ] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
-- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+- [ ] A 403 warning names both a fork's read-only token and a missing `checks: write`.
+- [ ] Every other failure still shows no hint (existing tests stay green).
+- [ ] README says a missing `checks: write` gives this warning.
 
-**References:** `skills/batch-build/SKILL.md`; the members' cards.
+**References:** TASK-011 `Review:` line; `src/action.ts`; README → Forks.
 
 ---
+
+### TASK-019: A backslash before a pipe must not split a check-page table cell
+**Status:** TODO  
+**Priority:** Low  
+**Duration:** 1–2 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** Record text ending a word with a backslash before a pipe (`a\|b`) stays in one table cell on the check page, as `cell()`'s comment promises.  
+**Source:** TASK-010 review (card — breaks the promise in `cell()`'s comment; owner accepted at the TASK-016 review stop)  
+**Questions:** none  
+**Review:** —
+
+**Description:** `cell()` in `src/core/to-check-run.ts` escapes `|` as `\|`. Text that already has a backslash before the pipe (`a\|b`) becomes `a\\|b`; per the reviewer, GFM reads `\\` as an escaped backslash and the `|` as a cell delimiter, so the row gains a column. **Premise not yet run:** reproduce it first, on GitHub's real renderer (TASK-006's PR, or `gh api markdown` with `mode: gfm` — a read, under Read-only ops only if listed there; otherwise ask the owner to run it).
+
+**Technical Constraints:** no new dependency. The fenced JSON in `output.text` stays unescaped. Clip still comes before escaping (TASK-010).
+
+**Files and ordered work steps:**
+1. Reproduce (above); record the result here. If GitHub keeps the cell whole, close this card as *not reproduced*.
+2. `test/to-check-run.test.ts`: a finding summary `a\|b` → the summary row still has four cells. Seen red first.
+3. `src/core/to-check-run.ts` → `cell()`: escape a backslash as an entity (`&#92;`) before the `|` escape, after the `&` escape, so it cannot pair with the pipe's escape. Update the comment.
+4. `npm test`, `npm run typecheck`, `npm run build`.
+
+**Acceptance Criteria:**
+- [ ] The split is reproduced (or the card is closed as not reproduced).
+- [ ] `a\|b` in a finding stays in one cell and displays as written.
+
+**References:** TASK-010 `Review:` line; `src/core/to-check-run.ts` `cell()`.
+
+---
+
+
 
 ### TASK-006: Real run on a private test pull request
 **Status:** TODO  
@@ -144,9 +125,152 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Acceptance Criteria:**
 - [ ] Success, stale-warning and both neutral outcomes seen on a real private PR. URLs recorded here (§5.9).
 - [ ] The job never shows as failed in any run.
+- [ ] On the real check page, record text with `<`, `>` or `&` displays as written (TASK-010), and an issue URL with `&` in a finding's `ref` still links whole (fold from TASK-010's review).
 - [ ] The owner approves the recorded results.
 
 **References:** BRIEF §5.9; `STACK.md` → User-run, Read-only ops.
+
+---
+
+
+
+
+
+## IN_PROGRESS
+
+
+## BLOCKED
+
+_None._
+
+---
+
+## COMPLETED
+
+### TASK-016: Batch B — hex head_sha, size cap, HTML escaping, fork hint (TASK-017, TASK-008, TASK-010, TASK-011)
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** High  
+**Duration:** 1–1.5 days (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of the hex-only `head_sha` rule, the record size cap, HTML escaping on the check page and the 403-only fork hint, reviewed and approved once at the end.  
+**Batch:** TASK-017, TASK-008, TASK-010, TASK-011  
+**Widened:** 2026-11-25 — TASK-017 joined, first in the list, on the owner's yes. It is a v1 contract narrowing, shares only `dist/` with the other members, and keeps the batch at 4, within the cap of 5. TASK-015 is approved and committed (`ef3ca1c`), so this batch can start. Members re-checked at `ef3ca1c` (each card's `Ready:` line).  
+**Questions:** none  
+**Review:** members carry their own reviews (TASK-017, TASK-008 `/code-review` high; TASK-010, TASK-011 `/code-review` medium); cross-task review of the shared files (independent reviewer, high) — none material / 1 advisory (dropped: escaping after the clip can grow the CLI summary to ~57k with every field set to `&`; still under the limit), 1 round
+
+**Outcome (2026-11-25):** all four members approved at one review stop and committed in batch order: TASK-017 (47ccb6c), TASK-008 (00f5c94), TASK-010 (e6f8fb6), TASK-011 (the commit carrying this card). The owner accepted the recommended verdicts: the 403 hint wording filed as TASK-018, the backslash-pipe split filed as TASK-019, `&` in issue URLs folded onto TASK-006, escaped schema errors accepted, no upper length on `head_sha`.
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the second half. **Starts after TASK-015 is approved**, because it shares `dist/` with every TASK-015 member, and TASK-008 and TASK-010 edit `src/core/to-check-run.ts`, which TASK-013 rewrites. Readiness and the cards left out are as on TASK-015. Before this batch starts, the listing must read `ready` for each member. TASK-013's changes will make some stale, and the members' brief re-checks only what changed.
+
+**Acceptance Criteria:**
+- [x] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
+- [x] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
+
+---
+
+### TASK-011: Show the fork hint only when the cause is a fork
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** Low  
+**Duration:** 2–4 hours  
+**Category:** Integration  
+**Depends On:** None  
+**Summary:** The "cannot write the check" warning mentions forks only when the token is read-only or the PR comes from a fork, not on a server error, bad `sha` or empty token.  
+**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `run.ts` and `action.ts` untouched; README → Forks now l.118–120, still does not quote the warning; suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Octokit error status probed through `runReviewRecord` (below)  
+**Ready check (BUILD, 2026-11-25, batch TASK-016):** stale (earlier members only) — `git diff refs/batch/TASK-016/base refs/batch/TASK-016/TASK-010 -- README.md dist/`: README changed only the record-format `head_sha` lines (l.78, l.102–103); → Forks (now l.118–120) still does not quote the warning, so no README change. `dist/` changes are rebuilds of earlier members' source; `src/core/run.ts`, `src/action.ts`, `test/action.test.ts`, `test/run.test.ts` untouched by them. Card holds as written.  
+**Source:** TASK-003 review (card d — owner decides)  
+**Questions:** none  
+**Review:** /code-review (medium) — 1 material / 5 advisory, 2 rounds (fixed: no test checked that the real Octokit client's error keeps a numeric `status`; verdicts: a 403 from a missing `checks: write` still shows the fork hint → card (d); rate-limit 403, `status` read from a pre-write error, outer-catch comment, status-less refusal test → drop)
+**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the 403-without-`checks: write` hint filed as TASK-018; no local check needed (covered by tests); suite 210 green at the end of the batch  
+
+**Description:** `src/action.ts:13` `FORK_HINT` is appended to every not-published warning, as TASK-003's card specified. It misleads on a 5xx, a 422 from a bad `sha` input, or an empty token. Options: add it only on a 403 / "Resource not accessible by integration", or only when the PR's head repo differs from the base repo.
+
+**Owner's decision (2026-11-25):** hint only on a 403. Note for the readiness check: `RunResult` (`src/core/run.ts`) carries only `error?: string`, so the HTTP status must travel from the client's caught error (Octokit's `RequestError.status`) to `src/action.ts:71` — the card must name how.
+
+**Acceptance Criteria:**
+- [x] Owner's choice recorded here.
+- [x] Tests: 403 → hint; 500 / 422 / empty token → no hint; seen red first (5 new tests red, then 207 green; 210 with the review's client test).
+
+**References:** TASK-003 `Review:` line.
+
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: `createChecksClient` with a fetch stub returning 403 `Resource not accessible by integration`, 422 `No commit found for SHA` or 500 throws an Octokit `HttpError` with a numeric `.status` (403/422/500). It reaches `runReviewRecord`'s catch, and today only `error` (the message) survives — `RunResult` keys are `conclusion,published,error`. Scratch probe.
+- checked: a client that cannot be built (empty token) throws a plain `Error` with no `status` → no hint, as decided.
+- checked: the existing test "warns with the fork hint…" (`test/action.test.ts:121`) throws a plain `Error('Resource not accessible by integration')` with no `status`. Under this card it must throw an error carrying `status: 403`, or it goes red for the wrong reason.
+
+**Files and ordered work steps:**
+1. `src/core/run.ts`: `RunResult` gains `readonly status?: number` (the HTTP status of a failed write, when the client gave one). In the catch, read it with a duck-typed guard (`typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'`) and spread it in only when present. The core keeps no Octokit import (SYSTEM_MAP → github client ↔ core seam).
+2. `src/action.ts`:
+   - line 71: append `FORK_HINT` only when `result.status === 403`.
+   - line 75 (the outer catch, nothing was written): drop the hint. That path is an unexpected error, never a read-only token.
+3. Tests first, seen red, in `test/action.test.ts`:
+   - A client rejecting with `Object.assign(new Error('Resource not accessible by integration'), { status: 403 })` → the hint is present.
+   - `status: 500`, `status: 422` and `createClientThrows` → the warning has no `fork` and no `README`.
+   - `test/run.test.ts`: `status` is passed through on 403, and absent for a plain `Error`.
+   - `never-fail` stays green.
+4. `npm run build`, then commit both `dist/` bundles. The CLI imports `run.ts`, so `dist/cli` changes too.
+- `README.md` → Forks (line 114) does not quote the warning, so no README change.
+- Not structural: one field added inside the core's result, and the seam is untouched.
+
+**Build notes (2026-11-25):** `RunResult.status` added, read in `runReviewRecord`'s catch by a duck-typed `statusOf()`; `src/action.ts` appends `FORK_HINT` only when `result.status === 403`, and the outer catch drops it. Beyond the card's test list: the outer-catch path got its own no-hint test (`repoThrows`), and — from the review — `test/github-client.test.ts` now asserts the real client rejects with a numeric `status` (403/422/500), seen red by asserting a string status. `dist/` rebuilt.
+
+**Left for *approve* (not filed yet):** *card (d)* — a same-repo workflow whose token lacks `checks: write` also gets a 403 ("Resource not accessible by integration"), and is told about forks. Proposed: word the 403 hint to name both causes (a fork's read-only token, or a missing `checks: write` permission), pointing at a README section that covers both. Owner decides; it changes the warning's wording, which this card did not specify.
+
+
+---
+
+### TASK-010: Neutralise HTML in record text on the check page
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** Normal  
+**Duration:** 2–4 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** Text from the record (findings, summary) shows as written on the check page, never as live HTML that can hide part of the summary.  
+**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `cell()` l.15; the three bypasses still bypass — `expectedRepo` l.59/65, `target.headSha` in the stale warning l.62, `tooLarge` l.163; TASK-013 added Ref / reason cells through `cell()` and `f.status` (enum, safe); suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
+**Ready check (BUILD, 2026-11-25, batch TASK-016):** stale (earlier members only) — re-checked `src/core/to-check-run.ts` against `refs/batch/TASK-016/base..TASK-008`: the three bypasses still bypass (`expectedRepo` l.65, `target.headSha` in the stale warning l.62, `tooLarge` l.174); TASK-008's new `truncatedNote` (l.112) routes `path` through `cell()` as premised, but puts `target.headSha` in raw — the same value as the stale warning's, so it is routed through `cell()` too (step 2). `test/to-check-run.test.ts` changes from TASK-017/008 touch fixtures and the truncation note only.  
+**Source:** TASK-002 review (card d — owner decides how)  
+**Questions:** none  
+**Review:** /code-review (medium) — 0 material / 6 advisory, 1 round (verdicts: code-span display drop, owner's trade-off; `&` in URL autolinks fold → TASK-006; `\|` split card; Markdown injection, escaped-length budget, fence-unescaped test drop)
+**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the owner accepted escaped schema errors (`&gt;=`, shown as `>=`); backslash-pipe split filed as a card; `&` in issue URLs folded onto TASK-006; no local check needed (covered by tests)  
+
+**Description:** `src/core/to-check-run.ts` puts record strings into the Markdown summary through `cell()` (line 15), which only escapes `|`. Text like "Missing alt on <img>" or an unclosed `<details>` renders as markup and can swallow the rest of the summary. Escaping to entities shows them literally inside code spans, so the method is a trade-off for the owner: entity-escape `<` `>` `&` outside code spans, wrap values in code spans, or strip tags.
+
+**Owner's decision (2026-11-25):** entity-escape `<` `>` `&` in record text placed in the summary (the table cells are not code spans, so the text shows as written). Not code spans, not stripping.
+
+**Acceptance Criteria:**
+- [x] Owner's choice recorded here.
+- [x] A record with `<details>` and `<img>` in finding text produces a summary where every row stays visible; test seen red first (5 new tests red, then 201 green).
+
+**References:** TASK-002 `Review:` line.
+
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: every reviewer-written string reaches the summary through `cell()` (`src/core/to-check-run.ts:15`): reviewer, tier, task, `recorded_at`, finding summaries, head SHA, repo, the paths in the missing and invalid summaries, and each invalid-record error. Node 24's `JSON.parse` errors quote a snippet of the file, so they carry record text too. So escaping inside `cell()` covers all of them.
+- checked: three interpolations bypass `cell()` and hold text that is not GitHub's own:
+  - `expectedRepo` in the repo-mismatch warning (line 46). The CLI's `--repo` pattern `[^/\s]+` lets `<` and `>` through.
+  - `target.headSha` in the stale warning (line 51). The CLI's `--sha` is free text.
+  - `path` and `headSha` in `tooLarge` (line 148), which lands in `output.text`. GitHub renders that as Markdown too.
+- Untested here: how GitHub's check page treats `&lt;` inside a table cell. Standard Markdown shows `<`. Folded onto TASK-006, which checks it on the real page.
+- after TASK-013: the new `ref` and `reason` cells go through `cell()`, so they are covered. after TASK-008: the new truncation note's path goes through `cell()`.
+
+**Files and ordered work steps:**
+1. `src/core/to-check-run.ts` `cell()`: flatten line breaks, clip to `MAX_CELL`, **then** escape `&` → `&amp;` (first), `<` → `&lt;`, `>` → `&gt;`, then `|` → `\|`. The clip goes first so a cut can never fall inside an entity. Update the comment's *why*: HTML in a reviewer's text would render, and could swallow the rest of the summary.
+2. Route `expectedRepo`, `target.headSha` (stale warning) and `tooLarge`'s `path` and `headSha` through `cell()`.
+3. Tests first, seen red, in `test/to-check-run.test.ts`:
+   - A record whose finding summary is `Missing alt on <img src=x onerror=alert(1)>`, whose reviewer name contains `<details>`, and with a second finding after it → the summary holds no raw `<` from the record, `&lt;img` is present, and both finding rows are present.
+   - A `target` with repo `<b>x</b>` → escaped in the mismatch warning.
+   - A finding with `&amp;` already in it → shown as `&amp;amp;`, so the text displays exactly as written.
+   - The existing `|` / newline / backtick test still passes.
+4. `npm run build`, then commit both `dist/` bundles.
+- Not structural.
+
+**Build notes (2026-11-25):** `cell()` now flattens, clips, then escapes `&` `<` `>` and `|`. Routed through `cell()`: `expectedRepo`, `target.headSha` in the stale warning, `tooLarge`'s path and SHA, and the SHA in TASK-008's `truncatedNote` (same value, same bypass — the card's step 2 in spirit). Consequence the card did not list: invalid-record errors also go through `cell()`, so Ajv's `must be >= 1` is sent as `&gt;=` (displays `>=`); the one assertion on it was updated. `cell()`'s comment names the code-span trade-off.
+
+**Left for *approve* (not filed yet):** *card* — a backslash before a pipe (`a\|b`) still splits a table cell: `cell()` turns it into `a\\|b`, and GFM reads `\\` as an escaped backslash and the `|` as a delimiter (pre-existing, outside this card's escape list; breaks the comment's own promise). *fold → TASK-006* — check on the real page that an issue URL with `&` in `ref` still links whole.
 
 ---
 
@@ -202,117 +326,60 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ---
 
-### TASK-010: Neutralise HTML in record text on the check page
+### TASK-017: `head_sha` must be a hex commit SHA
 **Status:** COMPLETED  
 **Completed:** 2026-11-25  
-**Priority:** Normal  
-**Duration:** 2–4 hours  
+**Priority:** High  
+**Duration:** 1–2 hours  
 **Category:** Backend  
 **Depends On:** None  
-**Summary:** Text from the record (findings, summary) shows as written on the check page, never as live HTML that can hide part of the summary.  
-**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `cell()` l.15; the three bypasses still bypass — `expectedRepo` l.59/65, `target.headSha` in the stale warning l.62, `tooLarge` l.163; TASK-013 added Ref / reason cells through `cell()` and `f.status` (enum, safe); suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
-**Ready check (BUILD, 2026-11-25, batch TASK-016):** stale (earlier members only) — re-checked `src/core/to-check-run.ts` against `refs/batch/TASK-016/base..TASK-008`: the three bypasses still bypass (`expectedRepo` l.65, `target.headSha` in the stale warning l.62, `tooLarge` l.174); TASK-008's new `truncatedNote` (l.112) routes `path` through `cell()` as premised, but puts `target.headSha` in raw — the same value as the stale warning's, so it is routed through `cell()` too (step 2). `test/to-check-run.test.ts` changes from TASK-017/008 touch fixtures and the truncation note only.  
-**Source:** TASK-002 review (card d — owner decides how)  
+**Summary:** A record whose `pr.head_sha` is not hexadecimal (`main`, or a SHA with a trailing newline) is invalid, with a plain error, instead of passing and always showing as stale.  
+**Ready:** 2026-11-25 @ ef3ca1c — hex pattern probed on a schema copy; brief example conflict found and settled by the owner (below)  
+**Source:** fixes TASK-009 (review finding, verdict *card (d)*, owner said yes at TASK-015's review stop, 2026-11-25)  
 **Questions:** none  
-**Review:** /code-review (medium) — 0 material / 6 advisory, 1 round (verdicts: code-span display drop, owner's trade-off; `&` in URL autolinks fold → TASK-006; `\|` split card; Markdown injection, escaped-length budget, fence-unescaped test drop)
-**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the owner accepted escaped schema errors (`&gt;=`, shown as `>=`); backslash-pipe split filed as a card; `&` in issue URLs folded onto TASK-006; no local check needed (covered by tests)  
+**Review:** /code-review (high) — 0 material / 3 advisory, 1 round. Left: no length cap on `head_sha` (drop — the card narrows the character set only, and a doubled SHA is a hypothetical edge; the owner can still ask for `{1,64}` before v1 is tagged); the hex pattern repeated as a constant in `validate-record.ts` (drop — matches `NOT_BLANK_PATTERN`, and the exact-message tests catch drift); CLI `publish --sha` is free text (pre-existing, out of scope; drop — GitHub's API refuses a non-SHA `head_sha`, so no misleading check is posted)
+**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the owner accepted no upper length on `head_sha` (drop); optional local validate check not run by the user; suite 210 green at the end of the batch  
 
-**Description:** `src/core/to-check-run.ts` puts record strings into the Markdown summary through `cell()` (line 15), which only escapes `|`. Text like "Missing alt on <img>" or an unclosed `<details>` renders as markup and can swallow the rest of the summary. Escaping to entities shows them literally inside code spans, so the method is a trade-off for the owner: entity-escape `<` `>` `&` outside code spans, wrap values in code spans, or strip tags.
+**Description:** Since TASK-009, `pr.head_sha` only has to be non-blank (`pattern: "\\S"`). A branch name or a SHA with stray whitespace validates, and `isStale` in `src/core/to-check-run.ts` (~l.61) then compares it with the PR's head and always reports the review as stale. That is a misleading check, not a useful one. Tightening the pattern is a narrowing of v1, so it must land before v1 is tagged (ARCHITECT → Contract stability); after that it would be a v2.
 
-**Owner's decision (2026-11-25):** entity-escape `<` `>` `&` in record text placed in the summary (the table cells are not code spans, so the text shows as written). Not code spans, not stripping.
+**Technical Constraints:** v1 is edited in place (same reasoning as TASK-013's SESSION_LOG entry: nothing is tagged yet). Keep the existing rule that a shorter-than-7 prefix still validates but shows as stale — only the character set narrows. One error per bad value, as TASK-013/TASK-009 established (no second keyword beside the pattern).
 
-**Acceptance Criteria:**
-- [x] Owner's choice recorded here.
-- [x] A record with `<details>` and `<img>` in finding text produces a summary where every row stays visible; test seen red first (5 new tests red, then 201 green).
+**Build check (BUILD, 2026-11-25):** listing read `ready`, first member, nothing earlier to re-check; no `after TASK-x` premises.
 
-**References:** TASK-002 `Review:` line.
-
-**Readiness (SPEC, 2026-11-25 @ a747bcb):**
-- checked: every reviewer-written string reaches the summary through `cell()` (`src/core/to-check-run.ts:15`): reviewer, tier, task, `recorded_at`, finding summaries, head SHA, repo, the paths in the missing and invalid summaries, and each invalid-record error. Node 24's `JSON.parse` errors quote a snippet of the file, so they carry record text too. So escaping inside `cell()` covers all of them.
-- checked: three interpolations bypass `cell()` and hold text that is not GitHub's own:
-  - `expectedRepo` in the repo-mismatch warning (line 46). The CLI's `--repo` pattern `[^/\s]+` lets `<` and `>` through.
-  - `target.headSha` in the stale warning (line 51). The CLI's `--sha` is free text.
-  - `path` and `headSha` in `tooLarge` (line 148), which lands in `output.text`. GitHub renders that as Markdown too.
-- Untested here: how GitHub's check page treats `&lt;` inside a table cell. Standard Markdown shows `<`. Folded onto TASK-006, which checks it on the real page.
-- after TASK-013: the new `ref` and `reason` cells go through `cell()`, so they are covered. after TASK-008: the new truncation note's path goes through `cell()`.
+**Readiness (SPEC, 2026-11-25 @ ef3ca1c):**
+- **Premise failure found and settled.** The brief's §2.1 example has `"head_sha": "abc123…"`, ellipsis included, and §5.1 requires it to validate. TASK-001 had left out a hex pattern for exactly that reason, so a hex rule alone would turn §5.1 red. **Owner's decision (2026-11-25):** the example gets a real 40-character SHA, `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b`. BRIEF §2.1 is updated, and its `head_sha` rule now says hex only, with a revision note at the top. The steps below carry the change into the fixture and the README.
+- checked: on a copy of the current schema with `pattern: "^[0-9a-fA-F]+$"`, under Ajv2020 strict + `allErrors` (scratch probe):
+  - Valid: the new example SHA, `ABC1234`, `abc`.
+  - Invalid, with exactly one error each (`/pr/head_sha … must match pattern`): `main`, `abc1234\n`, ` abc1234`, `""`, `abc123…`.
+- checked, the uses of `abc123…`:
+  - `test/fixtures/brief-example.json:3` (must stay the brief example verbatim).
+  - `test/load-record.test.ts:54`, which expects `'abc123…'`.
+  - `test/to-check-run.test.ts:119`, whose test name mentions it. It still holds, because the new SHA differs from the test `HEAD` (`abc1234def5678…`), so the example still shows as stale.
+  - `README.md:78`.
+  - `abc123` (no ellipsis) in `test/support/build-record.ts:8` and three invalid fixtures is already hex, so no change.
+- checked: README lines 102–103 describe `head_sha`. Line 103 lists it among the "must not be blank" fields, which stays true but becomes redundant.
+- checked: the board did not read this card's paths, because the header said `Work steps`. Renamed to `Files and ordered work steps`, so the listing can tell when the card goes stale.
 
 **Files and ordered work steps:**
-1. `src/core/to-check-run.ts` `cell()`: flatten line breaks, clip to `MAX_CELL`, **then** escape `&` → `&amp;` (first), `<` → `&lt;`, `>` → `&gt;`, then `|` → `\|`. The clip goes first so a cut can never fall inside an entity. Update the comment's *why*: HTML in a reviewer's text would render, and could swallow the rest of the summary.
-2. Route `expectedRepo`, `target.headSha` (stale warning) and `tooLarge`'s `path` and `headSha` through `cell()`.
-3. Tests first, seen red, in `test/to-check-run.test.ts`:
-   - A record whose finding summary is `Missing alt on <img src=x onerror=alert(1)>`, whose reviewer name contains `<details>`, and with a second finding after it → the summary holds no raw `<` from the record, `&lt;img` is present, and both finding rows are present.
-   - A `target` with repo `<b>x</b>` → escaped in the mismatch warning.
-   - A finding with `&amp;` already in it → shown as `&amp;amp;`, so the text displays exactly as written.
-   - The existing `|` / newline / backtick test still passes.
-4. `npm run build`, then commit both `dist/` bundles.
-- Not structural.
-
-**Build notes (2026-11-25):** `cell()` now flattens, clips, then escapes `&` `<` `>` and `|`. Routed through `cell()`: `expectedRepo`, `target.headSha` in the stale warning, `tooLarge`'s path and SHA, and the SHA in TASK-008's `truncatedNote` (same value, same bypass — the card's step 2 in spirit). Consequence the card did not list: invalid-record errors also go through `cell()`, so Ajv's `must be >= 1` is sent as `&gt;=` (displays `>=`); the one assertion on it was updated. `cell()`'s comment names the code-span trade-off.
-
-**Left for *approve* (not filed yet):** *card* — a backslash before a pipe (`a\|b`) still splits a table cell: `cell()` turns it into `a\\|b`, and GFM reads `\\` as an escaped backslash and the `|` as a delimiter (pre-existing, outside this card's escape list; breaks the comment's own promise). *fold → TASK-006* — check on the real page that an issue URL with `&` in `ref` still links whole.
-
----
-
-### TASK-011: Show the fork hint only when the cause is a fork
-**Status:** IN_PROGRESS  
-**Priority:** Low  
-**Duration:** 2–4 hours  
-**Category:** Integration  
-**Depends On:** None  
-**Summary:** The "cannot write the check" warning mentions forks only when the token is read-only or the PR comes from a fork, not on a server error, bad `sha` or empty token.  
-**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `run.ts` and `action.ts` untouched; README → Forks now l.118–120, still does not quote the warning; suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Octokit error status probed through `runReviewRecord` (below)  
-**Ready check (BUILD, 2026-11-25, batch TASK-016):** stale (earlier members only) — `git diff refs/batch/TASK-016/base refs/batch/TASK-016/TASK-010 -- README.md dist/`: README changed only the record-format `head_sha` lines (l.78, l.102–103); → Forks (now l.118–120) still does not quote the warning, so no README change. `dist/` changes are rebuilds of earlier members' source; `src/core/run.ts`, `src/action.ts`, `test/action.test.ts`, `test/run.test.ts` untouched by them. Card holds as written.  
-**Source:** TASK-003 review (card d — owner decides)  
-**Questions:** none  
-**Review:** /code-review (medium) — 1 material / 5 advisory, 2 rounds (fixed: no test checked that the real Octokit client's error keeps a numeric `status`; verdicts: a 403 from a missing `checks: write` still shows the fork hint → card (d); rate-limit 403, `status` read from a pre-write error, outer-catch comment, status-less refusal test → drop)
-
-**Description:** `src/action.ts:13` `FORK_HINT` is appended to every not-published warning, as TASK-003's card specified. It misleads on a 5xx, a 422 from a bad `sha` input, or an empty token. Options: add it only on a 403 / "Resource not accessible by integration", or only when the PR's head repo differs from the base repo.
-
-**Owner's decision (2026-11-25):** hint only on a 403. Note for the readiness check: `RunResult` (`src/core/run.ts`) carries only `error?: string`, so the HTTP status must travel from the client's caught error (Octokit's `RequestError.status`) to `src/action.ts:71` — the card must name how.
+1. `schema/review-record.v1.json` → `properties.pr.properties.head_sha`: replace `"pattern": "\\S"` with `"pattern": "^[0-9a-fA-F]+$"`; update its `description` (hex characters only; full SHA or a prefix of at least 7; shorter shows stale). This also rejects `""` and whitespace, so blank is still covered. Keep the words `at least 7 characters`: `test/schema.test.ts:186` checks for them.
+2. `src/core/validate-record.ts` → `describeMessage`: add a case so a failed pattern equal to that hex pattern reads `must be a hexadecimal commit SHA` (follow the `NOT_BLANK_PATTERN` constant's shape).
+3. `test/fixtures/brief-example.json:3`: `head_sha` → `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b` (the BRIEF §2.1 example verbatim). `test/load-record.test.ts:54`: expect the new SHA. `test/to-check-run.test.ts:119`: rename the test, dropping `(abc123…)`.
+4. `test/schema.test.ts`:
+   - The `/pr/head_sha` row in the blank-field table (l.137) now expects the hex message, not `must not be blank`.
+   - Add cases: `main`, `abc1234\n` and ` abc1234` rejected with one error each; `ABC1234` and a 40-char SHA accepted; `abc` still accepted (stale is handled elsewhere).
+   - The `empty head_sha` row (l.83) still rejects.
+   - Seen red first.
+5. `README.md:78`: the example's `head_sha` → the new SHA. Line 102: say hex characters only. Line 103: drop `head_sha` from the not-blank list, since the hex rule covers it.
+6. `npm run build` (both bundles embed the schema).
 
 **Acceptance Criteria:**
-- [x] Owner's choice recorded here.
-- [x] Tests: 403 → hint; 500 / 422 / empty token → no hint; seen red first (5 new tests red, then 207 green; 210 with the review's client test).
+- [x] `head_sha: "main"` → neutral check, one error `/pr/head_sha must be a hexadecimal commit SHA`.
+- [x] A full or 7+ character hex SHA, either case, validates; a shorter hex prefix still validates and shows stale.
+- [x] Tests seen red before the schema change; `npm test` and `npm run typecheck` green; `dist/` rebuilt.
 
-**References:** TASK-003 `Review:` line.
-
-**Readiness (SPEC, 2026-11-25 @ a747bcb):**
-- checked: `createChecksClient` with a fetch stub returning 403 `Resource not accessible by integration`, 422 `No commit found for SHA` or 500 throws an Octokit `HttpError` with a numeric `.status` (403/422/500). It reaches `runReviewRecord`'s catch, and today only `error` (the message) survives — `RunResult` keys are `conclusion,published,error`. Scratch probe.
-- checked: a client that cannot be built (empty token) throws a plain `Error` with no `status` → no hint, as decided.
-- checked: the existing test "warns with the fork hint…" (`test/action.test.ts:121`) throws a plain `Error('Resource not accessible by integration')` with no `status`. Under this card it must throw an error carrying `status: 403`, or it goes red for the wrong reason.
-
-**Files and ordered work steps:**
-1. `src/core/run.ts`: `RunResult` gains `readonly status?: number` (the HTTP status of a failed write, when the client gave one). In the catch, read it with a duck-typed guard (`typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'`) and spread it in only when present. The core keeps no Octokit import (SYSTEM_MAP → github client ↔ core seam).
-2. `src/action.ts`:
-   - line 71: append `FORK_HINT` only when `result.status === 403`.
-   - line 75 (the outer catch, nothing was written): drop the hint. That path is an unexpected error, never a read-only token.
-3. Tests first, seen red, in `test/action.test.ts`:
-   - A client rejecting with `Object.assign(new Error('Resource not accessible by integration'), { status: 403 })` → the hint is present.
-   - `status: 500`, `status: 422` and `createClientThrows` → the warning has no `fork` and no `README`.
-   - `test/run.test.ts`: `status` is passed through on 403, and absent for a plain `Error`.
-   - `never-fail` stays green.
-4. `npm run build`, then commit both `dist/` bundles. The CLI imports `run.ts`, so `dist/cli` changes too.
-- `README.md` → Forks (line 114) does not quote the warning, so no README change.
-- Not structural: one field added inside the core's result, and the seam is untouched.
-
-**Build notes (2026-11-25):** `RunResult.status` added, read in `runReviewRecord`'s catch by a duck-typed `statusOf()`; `src/action.ts` appends `FORK_HINT` only when `result.status === 403`, and the outer catch drops it. Beyond the card's test list: the outer-catch path got its own no-hint test (`repoThrows`), and — from the review — `test/github-client.test.ts` now asserts the real client rejects with a numeric `status` (403/422/500), seen red by asserting a string status. `dist/` rebuilt.
-
-**Left for *approve* (not filed yet):** *card (d)* — a same-repo workflow whose token lacks `checks: write` also gets a 403 ("Resource not accessible by integration"), and is told about forks. Proposed: word the 403 hint to name both causes (a fork's read-only token, or a missing `checks: write` permission), pointing at a README section that covers both. Owner decides; it changes the warning's wording, which this card did not specify.
-
+**References:** TASK-009 card (its `Review:` line); `schema/review-record.v1.json`; `src/core/validate-record.ts`; BRIEF §2.1.
 
 ---
-
-
-## IN_PROGRESS
-
-
-## BLOCKED
-
-_None._
-
----
-
-## COMPLETED
 
 ### TASK-015: Batch A — contract and CLI before v1 (TASK-013, TASK-014, TASK-009)
 **Status:** COMPLETED  
