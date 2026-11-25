@@ -46363,10 +46363,12 @@ async function runReviewRecord(deps, input) {
 ;// CONCATENATED MODULE: ./src/action.ts
 
 
-// Shown only on a 403: that is what a read-only token gets (a fork's
-// pull_request run). On a server error, a bad `sha` or an empty token the hint
-// would send the user to the wrong fix.
-const FORK_HINT = 'On pull requests from forks the token is read-only, so the check cannot be written — see README → Forks.';
+// Shown only on a 403. Two setups get one, and the message cannot tell them
+// apart: a fork's pull_request run (read-only token) and a same-repo job whose
+// `permissions:` block leaves out checks. Naming only one sends the other to
+// the wrong fix. On a server error, a bad `sha` or an empty token neither
+// cause applies, so no hint is shown.
+const FORBIDDEN_HINT = 'The token cannot write checks. On a pull request from a fork it is read-only (see README → Forks). Otherwise, add `checks: write` under the job\'s `permissions:`.';
 const FORBIDDEN = 403;
 function stringOr(value) {
     return typeof value === 'string' && value !== '' ? value : undefined;
@@ -46416,7 +46418,7 @@ async function runAction(deps) {
             core.info(`review-record: published the ${result.conclusion} check: ${result.checkUrl ?? ''}`);
         }
         else {
-            const hint = result.status === FORBIDDEN ? ` ${FORK_HINT}` : '';
+            const hint = result.status === FORBIDDEN ? ` ${FORBIDDEN_HINT}` : '';
             core.warning(redact(`review-record: the check was not published (${result.error ?? 'unknown error'}).${hint}`, token));
         }
     }

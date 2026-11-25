@@ -66,7 +66,7 @@ jobs:
 | `conclusion` | `success` or `neutral`: the conclusion the check was published with, or would have had if publishing failed. Empty only when the Action stopped before reading the record (no repository in the environment). |
 | `check-url` | URL of the published check run; empty when it could not be published. |
 
-The Action runs on Node 24 and needs only `checks: write` and `contents: read`.
+The Action runs on Node 24 and needs only `checks: write` and `contents: read`. A job whose token lacks `checks: write` (a `permissions:` block that leaves it out, or a read-only default token) gets a 403 from GitHub: the Action logs a warning naming that cause, and the job stays green.
 
 ## The record
 

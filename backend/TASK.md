@@ -50,7 +50,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ## TODO
 
 ### TASK-024: Batch C — 403 wording, schema URL, npm package, record-only commit not stale, agent README block (TASK-018, TASK-020, TASK-021, TASK-022, TASK-023)
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 1–1.5 days (human pace; does not size the batch)  
 **Category:** Backend  
@@ -82,7 +82,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-018: Name both causes of a 403 in the "cannot write the check" warning
-**Status:** TODO  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** Normal  
 **Duration:** 1 hour  
 **Category:** Backend  
@@ -91,7 +92,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 450a254 — sites read at HEAD, suite 210 green (below)  
 **Source:** TASK-011 review (card d — owner said yes at the TASK-016 review stop)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review (medium) — 1 material / 4 advisory, 2 rounds
+
+**Build (2026-11-25, batch TASK-024 member 1):** `Ready:` read `ready` at start; no `after TASK-x` premises. The new `checks: write` assertion was seen red before the source change. Constant renamed `FORK_HINT` → `FORBIDDEN_HINT`. Review: fixed the hint's inline `permissions: checks: write` (not valid YAML as written; now "add `checks: write` under the job's `permissions:`"), and with it the fork/"otherwise" ambiguity and the README naming only a `permissions:` block (a read-only default token gets the same 403). Left: the three no-hint test names still say "fork hint" — drop, cosmetic, assertions still hold; a Dependabot run's read-only token would be sent to the `permissions:` fix — drop, niche and the hint is not wrong in general. Sync pending (no repo-root `.env`).
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: `FORK_HINT` is at `src/action.ts:16`, not l.17 (`FORBIDDEN = 403` is l.17), and is used once, at l.75. Step 2 below is corrected.
@@ -99,6 +102,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: the three no-hint tests (l.155–178) assert neither `fork` nor `README` on non-403 failures. They stay valid, since the hint text still appears only on a 403.
 - checked: the README's permissions sentence is l.69 ("The Action runs on Node 24 and needs only `checks: write` and `contents: read`."), and `## Forks` starts at l.118. Step 3's sentence goes beside l.69, with the Forks paragraph (l.120) left as is.
 - checked: `npx vitest run` → 210 passed at HEAD.
+
+**Checks (2026-11-25):** none beyond the diff; approved at the TASK-024 review stop. The real 403 on a live PR is TASK-006's to see.
 
 **Description:** Since TASK-011, the Action adds `FORK_HINT` only when the write fails with a 403. A same-repo workflow whose `permissions:` block leaves out `checks: write` also gets a 403 ("Resource not accessible by integration"), and is told about forks, which is the wrong fix. The hint should name both causes.
 
@@ -111,9 +116,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 4. `npm test`, `npm run typecheck`, `npm run build` (refreshes `dist/`).
 
 **Acceptance Criteria:**
-- [ ] A 403 warning names both a fork's read-only token and a missing `checks: write`.
-- [ ] Every other failure still shows no hint (existing tests stay green).
-- [ ] README says a missing `checks: write` gives this warning.
+- [x] A 403 warning names both a fork's read-only token and a missing `checks: write`.
+- [x] Every other failure still shows no hint (existing tests stay green).
+- [x] README says a missing `checks: write` gives this warning.
 
 **References:** TASK-011 `Review:` line; `src/action.ts`; README → Forks.
 
@@ -158,7 +163,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 
 ### TASK-020: Schema `$id` becomes its public URL; records may name it in `"$schema"`
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 1 hour  
 **Category:** Backend  
@@ -167,12 +172,13 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 450a254 — premise run on a scratch copy (below)  
 **Source:** BRIEF §2.1, §5.10 (master TASK-284, answer `outbox/review-record-20261125-01.md`)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review (high) — 0 material / 4 advisory, 1 round
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: `$id` is `"urn:review-record:v1"` at `schema/review-record.v1.json:3`, and it is the only `urn:` reference in `src/`, `test/`, `schema/` and the README.
 - checked: Ajv2020 (`strict`, `allErrors`, ajv-formats) compiles the schema with the URL as `$id`, and `test/fixtures/brief-example.json` validates both as is and with `"$schema"` set to the URL. Scratch probe, no repo file touched. The schema has no top-level `additionalProperties: false`, so no schema change beyond `$id` is needed.
 - untested: that the URL resolves. It cannot until the owner makes the repo public in aiglos-tech (User-run, at release).
+- re-checked (BUILD, batch TASK-024, 2026-11-25): stale on `README.md` from TASK-018 only. Its change is one sentence at l.69 (the 403 cause), outside `## The record`; step 3's anchors hold (section now l.71, field list l.92–104). No `after TASK-x` premises. Sync pending (no repo-root `.env`).
 
 **Description:** Option 2 of the master's decision. `$id` is part of the public contract, so it changes freely only before v1 is tagged. The file name carries the major version, so the URL holds for every v1 release. `src/core/validate-record.ts:3` imports the schema as JSON, so the change reaches the bundle only through `npm run build`.
 
@@ -185,17 +191,19 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 4. `npm test`, `npm run typecheck`, `npm run build` (dist/ is committed).
 
 **Acceptance Criteria:**
-- [ ] `schema/review-record.v1.json` `$id` is the URL; a test asserts it.
-- [ ] The brief example with `"$schema"` set to the URL validates; a test asserts it.
-- [ ] The README names the URL and the `$schema` field.
-- [ ] `dist/` rebuilt; suite, typecheck green.
+- [x] `schema/review-record.v1.json` `$id` is the URL; a test asserts it. (Seen red: `expected 'urn:review-record:v1'`.)
+- [x] The brief example with `"$schema"` set to the URL validates; a test asserts it. (Passes before the change, as predicted: a guard for the no-`additionalProperties: false` premise, not a red-first test.)
+- [x] The README names the URL and the `$schema` field.
+- [x] `dist/` rebuilt; suite (212), typecheck green. Both bundles differ from TASK-018's snapshot by the inlined `$id` only.
+
+**Review findings left (all advisory, verdict drop):** `$schema` not declared in `properties` (intended: the card's constraint); URL hard-codes `aiglos-tech` and `main` (decided by BRIEF §2.1; the owner checks it before the v1 tag); test (b) cannot go red (predicted above); URL literal duplicated in test, schema and README (asked for by the card). Scorers not run: no finding was material, each adjudicated against the card directly.
 
 **References:** BRIEF §2.1, §5.10; `schema/review-record.v1.json`; `src/core/validate-record.ts`.
 
 ---
 
 ### TASK-021: Make the package publishable to npm with the schema and the CLI
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 1 hour  
 **Category:** Infrastructure  
@@ -204,7 +212,15 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 7a72f41 — re-checked: `package.json` and `STACK.md` unchanged since 450a254; the doc home changed only in docs. First stamped 450a254: `npm pack --dry-run` and `npm view` run (below)  
 **Source:** BRIEF §2.3, §5.12 (master TASK-284)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review skill (medium) — 0 material / 6 advisory, 1 round (lanes A, B, E); 2 advisories fixed in the new test (it said "only" but checked "contains", now exact and seen red against a `files` with `src/` added; one comment's reason corrected), 4 left with verdicts in the batch report  
+
+**Build (BUILD, 2026-11-25, batch TASK-024):**
+- `Ready:` stale (earlier members only): README.md, dist/*, schema — re-checked `git diff refs/batch/TASK-024/base refs/batch/TASK-024/TASK-020`: only the schema `$id`, README wording and the rebuilt bundle changed; `dist/cli/index.js` still starts with the shebang. Nothing this card rests on moved.
+- `test/package.test.ts` seen red first against the old `package.json` (2 failed), green after.
+- `npm pack --dry-run` (8 files, 725.3 kB packed): `LICENSE`, `README.md`, `package.json`, `dist/action/index.js`, `dist/action/package.json`, `dist/cli/index.js`, `dist/cli/package.json`, `schema/review-record.v1.json`. No tests, sources, doc home or workflow docs.
+- `node dist/cli/index.js validate test/fixtures/brief-example.json` → `valid`, exit 0. Lane B also ran the CLI from the extracted tarball with no `node_modules`: it works.
+- Structure gate: not opened (no edge moved); map check passes.
+- Sync pending (no repo-root `.env`).
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: `package.json` has `"private": true`, `"version": "0.0.0"`, `"bin": {"review-record": "dist/cli/index.js"}` and no `files` field. `npm pack --dry-run` packs 141 files, 1.2 MB: the tests, the doc home, the workflow docs and the adapters included.
@@ -224,16 +240,16 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 5. `npm test`, `npm run typecheck`.
 
 **Acceptance Criteria:**
-- [ ] `package.json` is not private and has a `files` list; a test asserts both.
-- [ ] `npm pack --dry-run` lists the schema and the CLI and nothing from the tests, the sources or the doc home; output recorded here.
-- [ ] `npm publish` is listed as User-run.
+- [x] `package.json` is not private and has a `files` list; a test asserts both.
+- [x] `npm pack --dry-run` lists the schema and the CLI and nothing from the tests, the sources or the doc home; output recorded here.
+- [x] `npm publish` is listed as User-run.
 
 **References:** BRIEF §2.3, §5.12; `package.json`; `STACK.md` → User-run.
 
 ---
 
 ### TASK-022: A head whose only change since the reviewed commit is the record file is not stale
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 3 hours  
 **Category:** Integration  
@@ -242,12 +258,19 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 450a254 — sites read at HEAD (below)  
 **Source:** master answer `outbox/review-record-20261125-01.md` ("One thing to check"); owner decision 2026-11-25 (option: ignore the record's own commit); BRIEF §2.1, §2.2  
 **Questions:** none  
-**Review:** —
+**Review:** self-review skill, 5-lane fleet (high) — 1 material / 6 advisory, 2 rounds · structure gate: agent pass clean (`check-map.sh --side backend`), map rendered for the batch review stop
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: staleness is decided only in `src/core/to-check-run.ts` → `isStale(recordSha, headSha)` (l.56), called from `warningsOf` (l.72), which is synchronous and takes `(record, target)`. `toCheckRun(result, target)` is synchronous and called once, from `runReviewRecord` in `src/core/run.ts`.
 - checked: `ChecksClient` (`src/github/checks-client.ts`) has one method, `createCheckRun`. Its comment says only the Checks API is called. The compare read below needs `contents: read`, which the Action already asks for (BRIEF §2.2), and no other permission.
 - checked: `PublishTarget` (`src/types.ts:62`) is `{owner, repo, headSha, prTitle?}`.
+- BUILD notes (2026-11-25):
+  - Step 2: a third parameter `toCheckRun(result, target, recordOnlySince = false)`, not a `PublishTarget` field. The entry points build the target and never know this fact, and the default leaves every existing call unchanged.
+  - Card corrected by the code: "a CLI path outside the repo never matches" was not true as written. The CLI shows the bare file name for a file outside any repo, so `/tmp/x/review-record.json` would match. `displayPath` now also returns `inRepo`, and the CLI's client refuses the compare for such a file, so it stays stale (test in `test/cli.test.ts`).
+  - Not on the card, needed by the new method: both entry points build the client once at first use and reuse it (`src/action.ts`, `src/cli.ts`), so the compare and the write share one client.
+  - Review fix: a rename is one compare entry with two paths. `changedFiles` lists `previous_filename` too, so a file moved onto the record path stays stale.
+  - `backend/CLAUDE.md` (Domain Model, layer table, structural triggers) names the compare read; `backend/AGENTS.md` re-emitted.
+- BUILD re-check (2026-11-25, batch TASK-024): listing read `stale (earlier members only): README.md`. `git diff refs/batch/TASK-024/base refs/batch/TASK-024/TASK-021 -- README.md`: TASK-018 and TASK-020 added one sentence each above `## What the check shows`, which moved to l.107 (its stale paragraph is l.117). The section itself is unchanged; the card holds. The three checks above still hold in the working tree.
 
 **Description:** An agent following the README block (TASK-023) commits `review-record.json` after reviewing, so the PR head is one commit past `head_sha`. Today that always shows **Stale review**. GitHub's compare endpoint (`GET /repos/{owner}/{repo}/compare/{base}...{head}`) lists the files changed between the two commits. If that list is exactly the record's path, and the compare `status` is `ahead`, the review covered everything else and is not stale. In every other case, including a failed read, keep today's warning: the read can only remove a warning, never hide a real change.
 
@@ -272,18 +295,18 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 9. `npm test`, `npm run typecheck`, `npm run build`.
 
 **Acceptance Criteria:**
-- [ ] `runReviewRecord` with a record-only change since `head_sha` → summary has no **Stale review** and has the "only later change" line.
-- [ ] Any other compare outcome, or a compare error → the stale warning as today, and the check is still published.
-- [ ] No compare call when `head_sha` already matches the head.
-- [ ] The never-fail test covers a rejecting compare.
-- [ ] README and SYSTEM_MAP updated; structure gate closed.
+- [x] `runReviewRecord` with a record-only change since `head_sha` → summary has no **Stale review** and has the "only later change" line.
+- [x] Any other compare outcome, or a compare error → the stale warning as today, and the check is still published.
+- [x] No compare call when `head_sha` already matches the head.
+- [x] The never-fail test covers a rejecting compare.
+- [x] README and SYSTEM_MAP updated; structure gate closed. (Agent pass done; the human approval of the map is taken at the batch review stop.)
 
 **References:** BRIEF §2.1 (`head_sha`), §2.2; `src/core/to-check-run.ts`, `src/core/run.ts`, `src/github/checks-client.ts`; GitHub REST "Compare two commits".
 
 ---
 
 ### TASK-023: README agent-instruction block for teams outside the AI Dev Workflow
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 1 hour  
 **Category:** Backend  
@@ -292,7 +315,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-25 @ 450a254 — README read at HEAD; after TASK-020/021/022 (below)  
 **Source:** BRIEF §2.4, §5.11 (master TASK-284)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review (medium) — 1 material / 3 advisory, 2 rounds
+
+**Build (2026-11-25, batch TASK-024):** `Ready:` read `stale (earlier members only)`: README.md. Re-checked against `git diff refs/batch/TASK-024/base refs/batch/TASK-024/TASK-022 -- README.md`: TASK-020 added the `$id` URL and the `$schema` bullet, TASK-022 the record-only exception in *Stale review*; both are what the block relies on. Premises run in the working tree: `package.json` is not `private`, `name`/`bin` are `review-record`; `npm run cli -- validate test/fixtures/brief-example.json` → `valid`; a record carrying `"$schema"` = the URL → `valid`; a record built only from the block's fields → `valid`. The README's install line still reads `github:<owner>`, so the section says `npx` works once the package is on npm. Review: the material finding was that the block named only `$schema`, `head_sha`, findings and questions, while the schema requires `schema`, `pr.repo`, `pr.number`, `reviewer`, `rounds`, `recorded_at` and each question's `answered`, and the schema URL is served only once the repo is public, so an agent could not look them up. Fixed by listing them in steps 1–3. Left: the `status` key is not named, and empty `findings`/`questions` are not said to be required (drop: step 4's validate names the missing key, and the re-review was on this round's own fix, so no further round); `head_sha` set before later fixes shows stale (drop: intended, the fixes were not reviewed).
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: the README's sections are Two halves (l.7), It never blocks (l.16), Setup (l.26), The record (l.71), What the check shows (l.106), Forks (l.118), Command-line tool (l.180), Trust (l.205). The block goes as a new `## For AI agents` section after `## The record`.
@@ -309,9 +334,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 3. If `## Built with the AI Dev Workflow` (l.211) says how the workflow's own agents write the record, leave it; the workflow side is the master's.
 
 **Acceptance Criteria:**
-- [ ] The README has the block, naming the schema URL and `npx review-record validate review-record.json` (§5.11).
-- [ ] The block says to commit the record on its own, as the last commit.
-- [ ] The validate output quoted in the block matches the CLI.
+- [x] The README has the block, naming the schema URL and `npx review-record validate review-record.json` (§5.11).
+- [x] The block says to commit the record on its own, as the last commit.
+- [x] The validate output quoted in the block matches the CLI.
 
 **References:** BRIEF §2.4, §5.11; `README.md`.
 

@@ -118,7 +118,7 @@ describe('runAction', () => {
     expect(outputs(fake)).toEqual({ conclusion: 'success', 'check-url': 'https://github.com/owner/name/runs/1' });
   });
 
-  it('warns with the fork hint when the write is refused with a 403 (a read-only token)', async () => {
+  it('warns naming both causes when the write is refused with a 403 (a fork, or no checks: write)', async () => {
     const client: ChecksClient = {
       async createCheckRun() {
         throw Object.assign(new Error('Resource not accessible by integration'), { status: 403 });
@@ -133,6 +133,7 @@ describe('runAction', () => {
     expect(warnings[0]).toContain('Resource not accessible by integration');
     expect(warnings[0]).toContain('README');
     expect(warnings[0]).toMatch(/fork/i);
+    expect(warnings[0]).toContain('checks: write');
     expect(outputs(fake)['check-url']).toBe('');
   });
 
