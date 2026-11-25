@@ -255,7 +255,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-022: A head whose only change since the reviewed commit is the record file is not stale
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** High  
 **Duration:** 3 hours  
 **Category:** Integration  
@@ -277,6 +278,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
   - Review fix: a rename is one compare entry with two paths. `changedFiles` lists `previous_filename` too, so a file moved onto the record path stays stale.
   - `backend/CLAUDE.md` (Domain Model, layer table, structural triggers) names the compare read; `backend/AGENTS.md` re-emitted.
 - BUILD re-check (2026-11-25, batch TASK-024): listing read `stale (earlier members only): README.md`. `git diff refs/batch/TASK-024/base refs/batch/TASK-024/TASK-021 -- README.md`: TASK-018 and TASK-020 added one sentence each above `## What the check shows`, which moved to l.107 (its stale paragraph is l.117). The section itself is unchanged; the card holds. The three checks above still hold in the working tree.
+
+**Checks (2026-11-25):** the updated system map (client: Checks write + compare read) approved at the TASK-024 review stop. Structure gate closed. The record committed last with no stale warning on GitHub is TASK-006's to see.
 
 **Description:** An agent following the README block (TASK-023) commits `review-record.json` after reviewing, so the PR head is one commit past `head_sha`. Today that always shows **Stale review**. GitHub's compare endpoint (`GET /repos/{owner}/{repo}/compare/{base}...{head}`) lists the files changed between the two commits. If that list is exactly the record's path, and the compare `status` is `ahead`, the review covered everything else and is not stale. In every other case, including a failed read, keep today's warning: the read can only remove a warning, never hide a real change.
 

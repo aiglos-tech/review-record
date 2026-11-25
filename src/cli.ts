@@ -84,11 +84,12 @@ type PublishOptions = {
 // path, or run from another folder, which would publish their local layout (a
 // username, a home folder). So the path is shown relative to the repo the file
 // sits in, which is also what the Action shows; outside any repo, the file name.
-function displayPath(file: string, deps: CliDeps): string {
+// inRepo says which: a bare file name only looks repo-relative.
+function displayPath(file: string, deps: CliDeps): { readonly shown: string; readonly inRepo: boolean } {
   const abs = resolve(deps.cwd, file);
   const root = deps.repoRootOf(abs);
-  const inside = root !== undefined && abs !== root && !isOutside(root, abs);
-  return inside ? relative(root, abs).split(sep).join('/') : basename(abs);
+  const inRepo = root !== undefined && abs !== root && !isOutside(root, abs);
+  return { shown: inRepo ? relative(root, abs).split(sep).join('/') : basename(abs), inRepo };
 }
 
 // Node's read errors name the path as it was passed ("EACCES: …, open
@@ -179,14 +180,23 @@ async function publish(file: string, options: PublishOptions, deps: CliDeps): Pr
   if (token === '') return usageError(deps, 'publish needs a token: set GITHUB_TOKEN (or pass --token)');
 
   const [, owner = '', repo = ''] = repoMatch;
-  // Built at the write, as the Action does, so both entry points reach
-  // runReviewRecord the same way and a client that cannot be built is a failed
-  // write rather than a crash.
-  const client: ChecksClient = {
-    createCheckRun: async (o, r, run) => deps.createClient(token).createCheckRun(o, r, run),
-  };
   const title = options.title === undefined || options.title === '' ? {} : { prTitle: options.title };
-  const shown = displayPath(file, deps);
+  const { shown, inRepo } = displayPath(file, deps);
+  // Built at first use and reused, as the Action does, so both entry points
+  // reach runReviewRecord the same way and a client that cannot be built is a
+  // failed write (and a stale warning) rather than a crash.
+  let built: ChecksClient | undefined;
+  const real = (): ChecksClient => (built ??= deps.createClient(token));
+  const client: ChecksClient = {
+    createCheckRun: async (o, r, run) => real().createCheckRun(o, r, run),
+    // Outside a repo the shown path is the bare file name, which could equal
+    // the repo's record path. A file that is not in the repo is never the
+    // record's own commit, so the read is refused and the review stays stale.
+    changedFiles: async (o, r, base, head) => {
+      if (!inRepo) throw new Error('the record file is not in a repository');
+      return real().changedFiles(o, r, base, head);
+    },
+  };
   const abs = resolve(deps.cwd, file);
   // Read once, here, before anything is posted. A missing file is refused rather
   // than published as the "no record" check: a value typed as <file> may be a

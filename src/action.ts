@@ -57,11 +57,14 @@ export async function runAction(deps: ActionDeps): Promise<void> {
       context.sha;
     const prTitle = stringOr(payload.pull_request?.title);
     const { owner, repo } = context.repo;
-    // Built at the write, so a client that cannot be built (an empty token)
-    // fails the write rather than the run: the record is still read and its
-    // conclusion still reported.
+    // Built at first use, so a client that cannot be built (an empty token)
+    // leaves the stale warning and fails the write rather than the run: the record is
+    // still read and its conclusion still reported. Built once, then reused.
+    let built: ChecksClient | undefined;
+    const real = (): ChecksClient => (built ??= deps.createClient(token));
     const client: ChecksClient = {
-      createCheckRun: async (o, r, run) => deps.createClient(token).createCheckRun(o, r, run),
+      createCheckRun: async (o, r, run) => real().createCheckRun(o, r, run),
+      changedFiles: async (o, r, base, head) => real().changedFiles(o, r, base, head),
     };
 
     const result = await runReviewRecord(

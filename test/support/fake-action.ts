@@ -43,6 +43,10 @@ export function fakeAction(options: FakeOptions = {}): Fake {
       published.push({ owner, repo, run });
       return { htmlUrl: 'https://github.com/owner/name/runs/1' };
     },
+    // Unstubbed, the compare read fails, which keeps today's stale warning.
+    async changedFiles() {
+      throw new Error('compare not stubbed');
+    },
   };
 
   const context = {

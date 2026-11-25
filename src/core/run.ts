@@ -1,7 +1,7 @@
 import type { ChecksClient } from '../github/checks-client.js';
-import type { Conclusion, PublishTarget } from '../types.js';
+import type { Conclusion, LoadResult, PublishTarget } from '../types.js';
 import { loadRecord, type ReadFile } from './load-record.js';
-import { toCheckRun } from './to-check-run.js';
+import { needsCompare, toCheckRun } from './to-check-run.js';
 
 export type RunDeps = {
   readonly readFile: ReadFile;
@@ -38,6 +38,27 @@ function statusOf(error: unknown): number | undefined {
     : undefined;
 }
 
+// Compare's file names are repo-relative, so a path typed as `./x` is made
+// relative the same way. An absolute or `..` path is left as it is and never
+// matches, so it stays stale.
+function repoRelative(path: string): string {
+  return path.replace(/^(?:\.\/)+/, '');
+}
+
+// Whether the record file is the only change between the reviewed commit and
+// the head. The answer can only take a stale warning away, never hide a real
+// change, so anything but a clean "ahead, that one file" — a failed read
+// included — is false and the warning stays.
+async function recordOnlySince(client: ChecksClient, result: LoadResult, target: PublishTarget): Promise<boolean> {
+  if (result.kind !== 'valid' || !needsCompare(result.record.pr.head_sha, target.headSha)) return false;
+  try {
+    const { status, files } = await client.changedFiles(target.owner, target.repo, result.record.pr.head_sha, target.headSha);
+    return status === 'ahead' && files.length === 1 && files[0] === repoRelative(result.path);
+  } catch {
+    return false;
+  }
+}
+
 // Shared by the Action and the CLI, so both publish the same check. Everything
 // is computed before the single write, so a failure before it changes nothing
 // on GitHub. Never rejects: a rejected promise reaching an entry point could
@@ -46,7 +67,7 @@ export async function runReviewRecord(deps: RunDeps, input: RunInput): Promise<R
   let conclusion: Conclusion = 'neutral';
   try {
     const result = await loadRecord(input.path, deps.readFile);
-    const run = toCheckRun(result, input.target);
+    const run = toCheckRun(result, input.target, await recordOnlySince(deps.client, result, input.target));
     conclusion = run.conclusion;
     const { htmlUrl } = await deps.client.createCheckRun(input.target.owner, input.target.repo, run);
     return { conclusion, published: true, checkUrl: htmlUrl };

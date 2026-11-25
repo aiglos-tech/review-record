@@ -96,7 +96,7 @@ npm run build                    # typecheck + ncc bundle into dist/ (committed)
 What the schema cannot express:
 - **Never block.** Every path, including a missing or invalid file and an API error before publishing, concludes `success` or `neutral` — **never `failure`**. Blocking is what the paid half sells. A test asserts it.
 - **Conclusion:** `success` only when the file exists and is valid against the schema; otherwise `neutral`, with the reason in the summary.
-- **Stale review:** a record whose `pr.head_sha` differs from the PR's current head is still published, with a visible warning.
+- **Stale review:** a record whose `pr.head_sha` differs from the PR's current head is still published, with a visible warning — unless GitHub's compare shows the record file is the only change since that commit (TASK-022). A failed read keeps the warning.
 - **Attested, not proven:** anyone with write access can write the file. The output never claims more than that.
 - **Forward-compatible:** unknown extra fields are allowed and ignored; `output.text` carries the record unchanged.
 
@@ -113,7 +113,7 @@ What the schema cannot express:
 **Structural for Backend** (opens the gate):
 - An entry point (Action, CLI) or a core module **added or removed**.
 - A **dependency created or dropped** between components — an entry point reaching a new module, the core taking a new client.
-- A new **outside service** (any API beyond GitHub's Checks / Pulls API).
+- A new **outside service** (any API beyond GitHub's Checks API and the Repos compare read).
 - A **seam** moved or collapsed — e.g. the GitHub client merged into the core, or the core starting to read env or files itself.
 - **Not structural:** work inside one component — a new helper in the formatter, a new field in the summary table.
 
@@ -144,7 +144,7 @@ What the schema cannot express:
 |---|---|---|
 | **entry** | `src/action.ts`, `src/cli.ts` | Read inputs / flags, build real collaborators, call the core. Nothing else. |
 | **core** | `src/core/*` | Load + validate the record, map it to a check payload, publish through the injected client. |
-| **github client** | `src/github/*` | The one place that calls the Checks / Pulls API, behind an interface the tests mock. |
+| **github client** | `src/github/*` | The one place that calls GitHub (the Checks write, the Repos compare read), behind an interface the tests mock. |
 | **schema / types** | `schema/review-record.v1.json`, `src/types.ts` | The contract and the TypeScript types for it. |
 
 ### Code Style

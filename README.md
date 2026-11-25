@@ -114,7 +114,7 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 
 For a valid record, the check's details carry the record itself in a fenced `json` block, unchanged, so other tools can read it back. A very large record is not embedded; the details then say where to read the file.
 
-**Stale review.** If `head_sha` is not the commit the check is on, the summary starts with a **Stale review** warning: changes made after the reviewed commit were not covered. It is still published. A record that names a different repository also gets a warning.
+**Stale review.** If `head_sha` is not the commit the check is on, the summary starts with a **Stale review** warning: changes made after the reviewed commit were not covered. It is still published. The one exception is the record's own commit: when GitHub's compare shows the head is ahead of `head_sha` and the only file changed is the record itself, the summary says so in a plain line instead of the warning (if that read fails, the warning is shown). A record that names a different repository also gets a warning.
 
 ## Forks
 

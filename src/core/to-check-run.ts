@@ -60,16 +60,23 @@ function isStale(recordSha: string, headSha: string): boolean {
   return !headSha.toLowerCase().startsWith(recordSha.toLowerCase());
 }
 
+// Worth asking GitHub what changed since the reviewed commit only when the
+// review is stale by SHA and the SHA is long enough to name one commit: no
+// extra call on the common path, and none for a prefix that is stale anyway.
+export function needsCompare(recordSha: string, headSha: string): boolean {
+  return recordSha.length >= MIN_STALE_PREFIX && isStale(recordSha, headSha);
+}
+
 function taskOf(record: ReviewRecord, target: PublishTarget): string {
   if (record.task_ref !== undefined && record.task_ref !== '') return cell(record.task_ref);
   const fromTitle = target.prTitle === undefined ? null : TASK_IN_TITLE.exec(target.prTitle);
   return fromTitle === null ? '—' : `${fromTitle[0]} (from PR title)`;
 }
 
-function warningsOf(record: ReviewRecord, target: PublishTarget): ReadonlyArray<string> {
+function warningsOf(record: ReviewRecord, target: PublishTarget, recordOnlySince: boolean): ReadonlyArray<string> {
   const expectedRepo = `${target.owner}/${target.repo}`;
   // Warnings only: a stale or misaddressed record is still shown, never blocked.
-  const stale = isStale(record.pr.head_sha, target.headSha)
+  const stale = isStale(record.pr.head_sha, target.headSha) && !recordOnlySince
     ? [`> **Stale review:** the record reviewed commit ${cell(record.pr.head_sha)}, but this pull request's head is ${cell(target.headSha)}. Changes after the reviewed commit were not covered.`]
     : [];
   const mismatch = record.pr.repo.toLowerCase() !== expectedRepo.toLowerCase()
@@ -123,8 +130,14 @@ function truncatedNote(embedded: boolean, path: string, headSha: string): string
   return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${cell(headSha)}.`;
 }
 
-function validSummary(record: ReviewRecord, target: PublishTarget, truncated: string): string {
-  const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
+// Committing the record after the review is not a change the review missed
+// (BRIEF §2.1), so it is stated plainly rather than warned about.
+function recordOnlyNote(record: ReviewRecord, recordOnlySince: boolean): ReadonlyArray<string> {
+  return recordOnlySince ? [`Reviewed commit ${cell(record.pr.head_sha)}; the only later change is the record file.`] : [];
+}
+
+function validSummary(record: ReviewRecord, target: PublishTarget, truncated: string, recordOnlySince: boolean): string {
+  const fixedPart = [warningsOf(record, target, recordOnlySince), recordOnlyNote(record, recordOnlySince), overviewTable(record, target)];
   const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
   const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
   const detailRows = record.findings.map((f) => {
@@ -187,7 +200,11 @@ function tooLarge(length: number, path: string, headSha: string): string {
 
 // Every outcome maps to success or neutral: the conclusion is decided here, and
 // the Conclusion type has no 'failure' to return (BRIEF §1, the never-block rule).
-export function toCheckRun(result: LoadResult, target: PublishTarget): CheckRunOutput {
+// recordOnlySince is a fact the caller read from GitHub: the only change between
+// the record's head_sha and the head is the record file. It stays a parameter,
+// not a PublishTarget field, because the entry points build the target and
+// never know it; keeping it out also keeps this function pure.
+export function toCheckRun(result: LoadResult, target: PublishTarget, recordOnlySince = false): CheckRunOutput {
   const base = { name: CHECK_NAME, headSha: target.headSha };
   switch (result.kind) {
     case 'missing':
@@ -226,7 +243,7 @@ export function toCheckRun(result: LoadResult, target: PublishTarget): CheckRunO
         conclusion: 'success',
         output: {
           title: digest(result.record),
-          summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha)),
+          summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha), recordOnlySince),
           text,
         },
       };

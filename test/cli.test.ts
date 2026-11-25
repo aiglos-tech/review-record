@@ -41,6 +41,9 @@ function fakeCli(options: FakeCliOptions = {}): FakeCli {
   const tokens: string[] = [];
   const files = options.files ?? {};
   const client: ChecksClient = options.client ?? {
+    async changedFiles() {
+      throw new Error('compare not stubbed');
+    },
     async createCheckRun(owner, repo, run) {
       published.push({ owner, repo, run });
       return { htmlUrl: 'https://github.com/owner/name/runs/1' };
@@ -213,6 +216,9 @@ describe('runCli publish', () => {
 
   it('exits 1 with the reason when the write fails, and never prints the token', async () => {
     const client: ChecksClient = {
+      async changedFiles() {
+        throw new Error('compare not stubbed');
+      },
       async createCheckRun() {
         throw new Error(`Bad credentials for ${TOKEN}`);
       },
@@ -263,6 +269,46 @@ describe('runCli publish', () => {
 
     expect(cli.published[0]?.run.output.summary).toContain('reviews/r.json');
     expect(cli.published[0]).toEqual(action.published[0]);
+  });
+
+  describe('the record-only commit', () => {
+    const REVIEWED = 'def5678abc1234def5678abc1234def5678abc12';
+    const AFTER = JSON.stringify(buildRecord({ pr: { repo: 'owner/name', number: 42, head_sha: REVIEWED } }));
+    const compareClient = (published: string[], compared: string[]): ChecksClient => ({
+      async createCheckRun(_owner, _repo, run) {
+        published.push(run.output.summary);
+        return { htmlUrl: 'u' };
+      },
+      async changedFiles(_owner, _repo, base, head) {
+        compared.push(`${base}...${head}`);
+        return { status: 'ahead', files: ['review-record.json'] };
+      },
+    });
+
+    it('is not stale when the record in the repo is the only later change', async () => {
+      const published: string[] = [];
+      const compared: string[] = [];
+      const cli = fakeCli({ files: { 'review-record.json': AFTER }, env: { GITHUB_TOKEN: TOKEN }, client: compareClient(published, compared) });
+
+      await runCli(['publish', 'review-record.json', '--repo', 'owner/name', '--sha', HEAD], cli.deps);
+
+      expect(compared).toEqual([`${REVIEWED}...${HEAD}`]);
+      expect(published[0]).not.toContain('Stale review');
+    });
+
+    // Outside a repo the check shows only the file name, which could equal the
+    // repo's record path; a file that is not in the repo is never its commit.
+    it('stays stale for a file outside the repo, even when its name matches the changed file', async () => {
+      const published: string[] = [];
+      const compared: string[] = [];
+      const outside = '/tmp/scratch/review-record.json';
+      const cli = fakeCli({ files: { [outside]: AFTER }, env: { GITHUB_TOKEN: TOKEN }, client: compareClient(published, compared) });
+
+      await runCli(['publish', outside, '--repo', 'owner/name', '--sha', HEAD], cli.deps);
+
+      expect(compared).toEqual([]);
+      expect(published[0]).toContain('Stale review');
+    });
   });
 
   it('never puts the local path from a read error in the public check', async () => {

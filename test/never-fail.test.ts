@@ -12,11 +12,25 @@ import { fakeAction, type FakeOptions } from './support/fake-action.js';
 // and never with a `failure` conclusion.
 
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
+// Long enough for the compare read to run (a head_sha under 7 characters skips it).
+const STALE_LONG = JSON.stringify(buildRecord({ pr: { repo: 'owner/name', number: 1, head_sha: 'def5678abc1234' } }));
 const throwingClient: ChecksClient = {
   async createCheckRun() {
     throw new Error('boom');
   },
+  async changedFiles() {
+    throw new Error('boom');
+  },
 };
+// Only the compare read fails: the check must still be published, stale.
+const compareRejects = (): ChecksClient => ({
+  async createCheckRun() {
+    return { htmlUrl: 'u' };
+  },
+  async changedFiles() {
+    throw Object.assign(new Error('Not Found'), { status: 404 });
+  },
+});
 
 const OUTCOMES: ReadonlyArray<readonly [string, FakeOptions]> = [
   ['valid', { file: JSON.stringify(buildRecord({ pr: { repo: 'owner/name', number: 1, head_sha: HEAD } })) }],
@@ -39,6 +53,7 @@ const OUTCOMES: ReadonlyArray<readonly [string, FakeOptions]> = [
   ['no repository in the environment', { file: JSON.stringify(buildRecord()), repoThrows: true }],
   ['no token', { file: JSON.stringify(buildRecord()), inputs: {} }],
   ['writing an output fails', { file: JSON.stringify(buildRecord()), setOutputThrows: true }],
+  ['compare read rejects', { file: STALE_LONG, client: compareRejects() }],
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -69,6 +84,24 @@ describe('never fail', () => {
       await runAction(fake.deps);
       expect(fake.published, name).toHaveLength(1);
     }
+  });
+
+  it('a rejecting compare read never rejects the run, and the stale check is still published', async () => {
+    const published: string[] = [];
+    const client: ChecksClient = {
+      ...compareRejects(),
+      async createCheckRun(_owner, _repo, run) {
+        published.push(run.output.summary);
+        return { htmlUrl: 'u' };
+      },
+    };
+    const fake = fakeAction({ inputs: { token: 'tok' }, file: STALE_LONG, client });
+
+    await expect(runAction(fake.deps)).resolves.toBeUndefined();
+
+    expect(published).toHaveLength(1);
+    expect(published[0]).toContain('Stale review');
+    expect(fake.calls.filter((c) => c.fn === 'warning')).toEqual([]);
   });
 
   it('no source file can fail the job: no setFailed, no process.exit', () => {

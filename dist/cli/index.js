@@ -36044,16 +36044,22 @@ function isStale(recordSha, headSha) {
         return true;
     return !headSha.toLowerCase().startsWith(recordSha.toLowerCase());
 }
+// Worth asking GitHub what changed since the reviewed commit only when the
+// review is stale by SHA and the SHA is long enough to name one commit: no
+// extra call on the common path, and none for a prefix that is stale anyway.
+function needsCompare(recordSha, headSha) {
+    return recordSha.length >= MIN_STALE_PREFIX && isStale(recordSha, headSha);
+}
 function taskOf(record, target) {
     if (record.task_ref !== undefined && record.task_ref !== '')
         return cell(record.task_ref);
     const fromTitle = target.prTitle === undefined ? null : TASK_IN_TITLE.exec(target.prTitle);
     return fromTitle === null ? '—' : `${fromTitle[0]} (from PR title)`;
 }
-function warningsOf(record, target) {
+function warningsOf(record, target, recordOnlySince) {
     const expectedRepo = `${target.owner}/${target.repo}`;
     // Warnings only: a stale or misaddressed record is still shown, never blocked.
-    const stale = isStale(record.pr.head_sha, target.headSha)
+    const stale = isStale(record.pr.head_sha, target.headSha) && !recordOnlySince
         ? [`> **Stale review:** the record reviewed commit ${cell(record.pr.head_sha)}, but this pull request's head is ${cell(target.headSha)}. Changes after the reviewed commit were not covered.`]
         : [];
     const mismatch = record.pr.repo.toLowerCase() !== expectedRepo.toLowerCase()
@@ -36102,8 +36108,13 @@ function join(blocks) {
 function truncatedNote(embedded, path, headSha) {
     return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${cell(headSha)}.`;
 }
-function validSummary(record, target, truncated) {
-    const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
+// Committing the record after the review is not a change the review missed
+// (BRIEF §2.1), so it is stated plainly rather than warned about.
+function recordOnlyNote(record, recordOnlySince) {
+    return recordOnlySince ? [`Reviewed commit ${cell(record.pr.head_sha)}; the only later change is the record file.`] : [];
+}
+function validSummary(record, target, truncated, recordOnlySince) {
+    const fixedPart = [warningsOf(record, target, recordOnlySince), recordOnlyNote(record, recordOnlySince), overviewTable(record, target)];
     const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
     const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
     const detailRows = record.findings.map((f) => {
@@ -36161,7 +36172,11 @@ function tooLarge(length, path, headSha) {
 }
 // Every outcome maps to success or neutral: the conclusion is decided here, and
 // the Conclusion type has no 'failure' to return (BRIEF §1, the never-block rule).
-function toCheckRun(result, target) {
+// recordOnlySince is a fact the caller read from GitHub: the only change between
+// the record's head_sha and the head is the record file. It stays a parameter,
+// not a PublishTarget field, because the entry points build the target and
+// never know it; keeping it out also keeps this function pure.
+function toCheckRun(result, target, recordOnlySince = false) {
     const base = { name: CHECK_NAME, headSha: target.headSha };
     switch (result.kind) {
         case 'missing':
@@ -36200,7 +36215,7 @@ function toCheckRun(result, target) {
                 conclusion: 'success',
                 output: {
                     title: digest(result.record),
-                    summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha)),
+                    summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha), recordOnlySince),
                     text,
                 },
             };
@@ -36221,6 +36236,27 @@ function statusOf(error) {
         ? error.status
         : undefined;
 }
+// Compare's file names are repo-relative, so a path typed as `./x` is made
+// relative the same way. An absolute or `..` path is left as it is and never
+// matches, so it stays stale.
+function repoRelative(path) {
+    return path.replace(/^(?:\.\/)+/, '');
+}
+// Whether the record file is the only change between the reviewed commit and
+// the head. The answer can only take a stale warning away, never hide a real
+// change, so anything but a clean "ahead, that one file" — a failed read
+// included — is false and the warning stays.
+async function recordOnlySince(client, result, target) {
+    if (result.kind !== 'valid' || !needsCompare(result.record.pr.head_sha, target.headSha))
+        return false;
+    try {
+        const { status, files } = await client.changedFiles(target.owner, target.repo, result.record.pr.head_sha, target.headSha);
+        return status === 'ahead' && files.length === 1 && files[0] === repoRelative(result.path);
+    }
+    catch {
+        return false;
+    }
+}
 // Shared by the Action and the CLI, so both publish the same check. Everything
 // is computed before the single write, so a failure before it changes nothing
 // on GitHub. Never rejects: a rejected promise reaching an entry point could
@@ -36229,7 +36265,7 @@ async function runReviewRecord(deps, input) {
     let conclusion = 'neutral';
     try {
         const result = await loadRecord(input.path, deps.readFile);
-        const run = toCheckRun(result, input.target);
+        const run = toCheckRun(result, input.target, await recordOnlySince(deps.client, result, input.target));
         conclusion = run.conclusion;
         const { htmlUrl } = await deps.client.createCheckRun(input.target.owner, input.target.repo, run);
         return { conclusion, published: true, checkUrl: htmlUrl };
@@ -36299,11 +36335,12 @@ async function validate(file, deps) {
 // path, or run from another folder, which would publish their local layout (a
 // username, a home folder). So the path is shown relative to the repo the file
 // sits in, which is also what the Action shows; outside any repo, the file name.
+// inRepo says which: a bare file name only looks repo-relative.
 function displayPath(file, deps) {
     const abs = (0,external_node_path_namespaceObject.resolve)(deps.cwd, file);
     const root = deps.repoRootOf(abs);
-    const inside = root !== undefined && abs !== root && !isOutside(root, abs);
-    return inside ? (0,external_node_path_namespaceObject.relative)(root, abs).split(external_node_path_namespaceObject.sep).join('/') : (0,external_node_path_namespaceObject.basename)(abs);
+    const inRepo = root !== undefined && abs !== root && !isOutside(root, abs);
+    return { shown: inRepo ? (0,external_node_path_namespaceObject.relative)(root, abs).split(external_node_path_namespaceObject.sep).join('/') : (0,external_node_path_namespaceObject.basename)(abs), inRepo };
 }
 // Node's read errors name the path as it was passed ("EACCES: …, open
 // '/home/alice/…'"), and the core publishes that message in the summary.
@@ -36391,14 +36428,24 @@ async function publish(file, options, deps) {
     if (token === '')
         return usageError(deps, 'publish needs a token: set GITHUB_TOKEN (or pass --token)');
     const [, owner = '', repo = ''] = repoMatch;
-    // Built at the write, as the Action does, so both entry points reach
-    // runReviewRecord the same way and a client that cannot be built is a failed
-    // write rather than a crash.
-    const client = {
-        createCheckRun: async (o, r, run) => deps.createClient(token).createCheckRun(o, r, run),
-    };
     const title = options.title === undefined || options.title === '' ? {} : { prTitle: options.title };
-    const shown = displayPath(file, deps);
+    const { shown, inRepo } = displayPath(file, deps);
+    // Built at first use and reused, as the Action does, so both entry points
+    // reach runReviewRecord the same way and a client that cannot be built is a
+    // failed write (and a stale warning) rather than a crash.
+    let built;
+    const real = () => (built ??= deps.createClient(token));
+    const client = {
+        createCheckRun: async (o, r, run) => real().createCheckRun(o, r, run),
+        // Outside a repo the shown path is the bare file name, which could equal
+        // the repo's record path. A file that is not in the repo is never the
+        // record's own commit, so the read is refused and the review stays stale.
+        changedFiles: async (o, r, base, head) => {
+            if (!inRepo)
+                throw new Error('the record file is not in a repository');
+            return real().changedFiles(o, r, base, head);
+        },
+    };
     const abs = (0,external_node_path_namespaceObject.resolve)(deps.cwd, file);
     // Read once, here, before anything is posted. A missing file is refused rather
     // than published as the "no record" check: a value typed as <file> may be a
@@ -41509,8 +41556,10 @@ function getOctokit(token, options, ...additionalPlugins) {
 //# sourceMappingURL=github.js.map
 ;// CONCATENATED MODULE: ./src/github/checks-client.ts
 
-// Only the Checks API is called: a Pulls read would need `pull-requests: read`,
-// and the Action promises `checks: write` + `contents: read` only (BRIEF §2.2).
+// Two APIs only, both within the Action's `checks: write` + `contents: read`
+// (BRIEF §2.2): the Checks API for the one write, and the Repos compare read,
+// which tells whether the record's own commit is the only change since the
+// reviewed one. A Pulls read would need `pull-requests: read`, so none is made.
 function createChecksClient(token, options = {}) {
     const octokit = getOctokit(token, options.fetch === undefined ? {} : { request: { fetch: options.fetch } });
     return {
@@ -41525,6 +41574,15 @@ function createChecksClient(token, options = {}) {
                 output: run.output,
             });
             return { htmlUrl: response.data.html_url ?? '' };
+        },
+        // Compare lists at most 300 files with no paging. The caller only needs to
+        // know whether exactly one file changed, so the cap never changes its answer.
+        // A rename is one entry with two paths; both are listed, so a file moved
+        // onto the record path never reads as "only the record changed".
+        async changedFiles(owner, repo, base, head) {
+            const response = await octokit.rest.repos.compareCommitsWithBasehead({ owner, repo, basehead: `${base}...${head}` });
+            const files = (response.data.files ?? []).flatMap((f) => f.previous_filename === undefined ? [f.filename] : [f.filename, f.previous_filename]);
+            return { status: response.data.status, files };
         },
     };
 }

@@ -74,3 +74,49 @@ describe('createChecksClient', () => {
     await expect(client.createCheckRun('o', 'r', RUN)).rejects.toMatchObject({ status });
   });
 });
+
+describe('createChecksClient changedFiles', () => {
+  it('reads the three-dot compare from base to head and returns its status and file names', async () => {
+    const { fetch, sent } = stubFetch(200, {
+      status: 'ahead',
+      files: [{ filename: 'review-record.json', status: 'modified' }, { filename: 'src/a.ts', status: 'added' }],
+    });
+    const client = createChecksClient('tok', { fetch });
+
+    const result = await client.changedFiles('o', 'r', 'abc1234', 'def5678');
+
+    expect(result).toEqual({ status: 'ahead', files: ['review-record.json', 'src/a.ts'] });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.method).toBe('GET');
+    expect(sent[0]?.url).toBe('https://api.github.com/repos/o/r/compare/abc1234...def5678');
+  });
+
+  // A rename is one entry, but two paths changed: the old one is gone. Listing
+  // both keeps a file moved onto the record path from reading as "only the record".
+  it('lists both paths of a renamed file', async () => {
+    const { fetch } = stubFetch(200, {
+      status: 'ahead',
+      files: [{ filename: 'review-record.json', status: 'renamed', previous_filename: 'src/a.ts' }],
+    });
+    const client = createChecksClient('tok', { fetch });
+
+    await expect(client.changedFiles('o', 'r', 'abc1234', 'def5678')).resolves.toEqual({
+      status: 'ahead',
+      files: ['review-record.json', 'src/a.ts'],
+    });
+  });
+
+  it('returns no files when GitHub sends none', async () => {
+    const { fetch } = stubFetch(200, { status: 'identical' });
+    const client = createChecksClient('tok', { fetch });
+
+    await expect(client.changedFiles('o', 'r', 'abc1234', 'def5678')).resolves.toEqual({ status: 'identical', files: [] });
+  });
+
+  it('rejects when GitHub refuses the read (the core keeps the stale warning)', async () => {
+    const { fetch } = stubFetch(404, { message: 'Not Found' });
+    const client = createChecksClient('tok', { fetch });
+
+    await expect(client.changedFiles('o', 'r', 'abc1234', 'def5678')).rejects.toThrow(/Not Found/);
+  });
+});

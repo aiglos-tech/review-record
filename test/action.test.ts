@@ -97,6 +97,9 @@ describe('runAction', () => {
 
   it('never writes the token to a log or an output, even when the API error echoes it', async () => {
     const client: ChecksClient = {
+      async changedFiles() {
+        throw new Error('compare not stubbed');
+      },
       async createCheckRun() {
         throw new Error(`Bad credentials for ${TOKEN}`);
       },
@@ -120,6 +123,9 @@ describe('runAction', () => {
 
   it('warns naming both causes when the write is refused with a 403 (a fork, or no checks: write)', async () => {
     const client: ChecksClient = {
+      async changedFiles() {
+        throw new Error('compare not stubbed');
+      },
       async createCheckRun() {
         throw Object.assign(new Error('Resource not accessible by integration'), { status: 403 });
       },
@@ -142,6 +148,9 @@ describe('runAction', () => {
     [422, 'No commit found for SHA: nope'],
   ])('leaves the fork hint out when the write fails with a %i', async (status, message) => {
     const client: ChecksClient = {
+      async changedFiles() {
+        throw new Error('compare not stubbed');
+      },
       async createCheckRun() {
         throw Object.assign(new Error(message), { status });
       },
