@@ -26,9 +26,9 @@
           "minimum": 1
         },
         "head_sha": {
-          "description": "The commit reviewed. If it does not match the pull request's current head, the review is shown as stale.",
+          "description": "The commit reviewed: the full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's current head, shows the review as stale. Must not be blank.",
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         }
       }
     },
@@ -42,9 +42,9 @@
       "required": ["name", "kind"],
       "properties": {
         "name": {
-          "description": "The reviewer's name.",
+          "description": "The reviewer's name. Must not be blank.",
           "type": "string",
-          "minLength": 1
+          "pattern": "\\S"
         },
         "kind": {
           "description": "Whether the reviewer is a human or an AI.",
@@ -73,9 +73,9 @@
             "enum": ["material", "advisory"]
           },
           "summary": {
-            "description": "One line describing the finding.",
+            "description": "One line describing the finding. Must not be blank.",
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           },
           "status": {
             "description": "What happened to the finding: fixed, carded or dropped. Not fixing is allowed, but the finding must say where it went: carded requires ref, dropped requires reason. A material finding that is carded or dropped is allowed, but visible, with its ref or reason.",
@@ -112,9 +112,9 @@
             "type": "string"
           },
           "question": {
-            "description": "The question.",
+            "description": "The question. Must not be blank.",
             "type": "string",
-            "minLength": 1
+            "pattern": "\\S"
           },
           "answer": {
             "description": "Optional. The answer given.",

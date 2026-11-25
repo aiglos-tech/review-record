@@ -96,9 +96,11 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 - `status`: what happened to the finding — `fixed`, `carded` or `dropped`. Not fixing is allowed, but the finding must say where it went:
   - `carded` requires `ref`: the card id or issue URL that will fix it, such as `VOVO-131` or `https://github.com/o/r/issues/7`.
   - `dropped` requires `reason`: why it will not be fixed.
+  - `ref` and `reason` must not be blank where they are required. On any other status they are ignored, whatever their value.
   - A material finding that is carded or dropped is allowed, and the check lists it with its `ref` or `reason`.
 - `task_ref` is optional. Without it, the check takes a key such as `VOVO-123` from the pull request title, when it can see the title.
 - `head_sha` is the commit that was reviewed: the full SHA, or a prefix of at least 7 characters. A shorter prefix still validates, but the review is always shown as stale.
+- `reviewer.name`, `head_sha`, a finding's `summary` and a question's `question` must not be blank: empty or whitespace only is invalid.
 - Unknown extra fields are allowed and ignored.
 
 ## What the check shows

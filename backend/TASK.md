@@ -22,9 +22,8 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-0. TASK-015 · BUILD · — batch A: TASK-013, TASK-014, TASK-009 (your approval of the batch first)
 0. TASK-016 · BUILD · — batch B: TASK-008, TASK-010, TASK-011 (after TASK-015 is approved)
-3. TASK-009 · BUILD · — (after TASK-013: same schema and fixtures)
+3. TASK-017 · BUILD · — (from TASK-009's review, owner said yes at TASK-015's stop; *placement to confirm*: schema + validator + `dist/`, so it could join batch B)
 4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
 5. TASK-010 · BUILD · — (owner decided 2026-11-25)
 6. TASK-011 · BUILD · — (owner decided 2026-11-25)
@@ -37,30 +36,34 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ## TODO
 
-### TASK-015: Batch A — contract and CLI before v1 (TASK-013, TASK-014, TASK-009)
-**Status:** IN_PROGRESS  
-**Priority:** Critical  
-**Duration:** 1.5–2 days (human pace; does not size the batch)  
+### TASK-017: `head_sha` must be a hex commit SHA
+**Status:** TODO  
+**Priority:** High  
+**Duration:** 1–2 hours  
 **Category:** Backend  
 **Depends On:** None  
-**Summary:** One unattended BUILD of the finding-status schema change, the CLI missing-file refusal and the schema strictness fix, reviewed and approved once at the end.  
-**Batch:** TASK-013, TASK-014, TASK-009  
+**Summary:** A record whose `pr.head_sha` is not hexadecimal (`main`, or a SHA with a trailing newline) is invalid, with a plain error, instead of passing and always showing as stale.  
+**Source:** fixes TASK-009 (review finding, verdict *card (d)*, owner said yes at TASK-015's review stop, 2026-11-25)  
 **Questions:** none  
 **Review:** —
 
-**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the first half. Each member is built in a fresh context with its own review gate (high tier: schema contract, token handling), with one review stop after the last ([`skills/batch-build`](../skills/batch-build/SKILL.md)).
+**Description:** Since TASK-009, `pr.head_sha` only has to be non-blank (`pattern: "\\S"`). A branch name or a SHA with stray whitespace validates, and `isStale` in `src/core/to-check-run.ts` (~l.61) then compares it with the PR's head and always reports the review as stale. That is a misleading check, not a useful one. Tightening the pattern is a narrowing of v1, so it must land before v1 is tagged (ARCHITECT → Contract stability); after that it would be a v2.
 
-Readiness (2026-11-25 @ 5ee496f): 7 open cards, 6 ready, 0 not ready. All six BUILD cards have had their premises run (scratch probes recorded on each card). TASK-009's `after TASK-013` premise is met earlier in this list.
+**Technical Constraints:** v1 is edited in place (same reasoning as TASK-013's SESSION_LOG entry: nothing is tagged yet). Keep the existing rule that a shorter-than-7 prefix still validates but shows as stale — only the character set narrows. One error per bad value, as TASK-013/TASK-009 established (no second keyword beside the pattern).
 
-Left out: **TASK-006**, which is `Actor: agent+human` with user-run steps (repo, settings, pushes) and runs last, on the finished code.
-
-Why two batches, one after the other: every card rebuilds `dist/` (both bundles embed the schema or the CLI), and TASK-013 and TASK-014 both edit `README.md`. So no two cards are disjoint, and they can't run in parallel sessions. Six cards is over the daytime cap of 5, so they're split 3 + 3, in plan order. This batch holds the contract changes, which must land before v1 is tagged. **TASK-016 runs after it.** A stop early here skips every later member, since all of them share `dist/`. No `IN_PROGRESS` card to start after.
+**Work steps:**
+1. `schema/review-record.v1.json` → `properties.pr.properties.head_sha`: replace `"pattern": "\\S"` with `"pattern": "^[0-9a-fA-F]+$"`; update its `description` (hex characters only; full SHA or a prefix of at least 7; shorter shows stale). This also rejects `""` and whitespace, so blank is still covered.
+2. `src/core/validate-record.ts` → `describeMessage`: add a case so a failed pattern equal to that hex pattern reads `must be a hexadecimal commit SHA` (follow the `NOT_BLANK_PATTERN` constant's shape).
+3. `test/schema.test.ts`: the `/pr/head_sha` row in the blank-field table (~l.137) now expects the hex message, not `must not be blank`; add cases: `main`, `abc1234\n`, ` abc1234` rejected with one error; `ABC1234` and a 40-char SHA accepted; `abc` still accepted (stale handled elsewhere). Seen red first.
+4. `README.md` → the `head_sha` bullet in the record section: say hex characters only.
+5. `npm run build` (both bundles embed the schema).
 
 **Acceptance Criteria:**
-- [ ] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
-- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+- [ ] `head_sha: "main"` → neutral check, one error `/pr/head_sha must be a hexadecimal commit SHA`.
+- [ ] A full or 7+ character hex SHA, either case, validates; a shorter hex prefix still validates and shows stale.
+- [ ] Tests seen red before the schema change; `npm test` and `npm run typecheck` green; `dist/` rebuilt.
 
-**References:** `skills/batch-build/SKILL.md`; the members' cards.
+**References:** TASK-009 card (its `Review:` line); `schema/review-record.v1.json`; `src/core/validate-record.ts`; BRIEF §2.1.
 
 ---
 
@@ -166,56 +169,6 @@ Why two batches, one after the other: every card rebuilds `dist/` (both bundles 
 
 ---
 
-### TASK-009: Schema strictness before v1 ships
-**Status:** IN_PROGRESS  
-**Priority:** High  
-**Duration:** 2–4 hours  
-**Category:** Backend  
-**Depends On:** TASK-013  
-**Summary:** Decide and apply, before release, whether required text fields reject whitespace only, and make enum/const errors name the allowed values.  
-**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Ajv error params probed; rests on TASK-013 (`after TASK-013` below)  
-**Source:** TASK-001 review (card d — owner decides; one-way door after release), TASK-005 review (fold)  
-**Questions:** none  
-**Review:** Claude Code `/code-review` skill (high) — 0 material / 5 advisory, 1 round. Structure gate: not structural.
-
-**Description:** In `schema/review-record.v1.json`, `reviewer.name`, `summary`, `question` and `pr.head_sha` accept whitespace-only strings (`minLength: 1`). After v1 ships the schema may only gain optional fields, so tightening is possible only now. Also: Ajv enum/const errors say "must be equal to one of the allowed values" without naming them (`src/core/validate-record.ts`). **Fold (TASK-005 review):** the `head_sha` description in the schema does not state the 7-character stale-match rule the code uses.
-
-**Owner's decision (2026-11-25):** reject whitespace-only values on the required text fields (`reviewer.name`, `findings[].summary`, `questions[].question`, `pr.head_sha` — the four `minLength: 1` sites in the schema), e.g. `pattern: "\\S"` beside `minLength: 1`. Depends on TASK-013 (added 2026-11-25): same schema block and fixtures; TASK-013 already applies this rule to its new `ref` and `reason` fields, so this card covers the four existing fields only.
-
-**Technical Constraints:** schema change stays v1-compatible only if done before release.
-
-**Acceptance Criteria:**
-- [x] Owner's decision recorded on this card.
-- [x] Schema, types and fixtures updated; tests for each tightened field seen red first. (Types unchanged: the four fields stay `string`. No fixture needed a change: none has a blank field; the new tests build records with `buildRecord`. 8 new tests seen red before the schema and validator edits.)
-- [x] Enum/const errors list the allowed values; `head_sha` description states the stale rule.
-
-**References:** TASK-001, TASK-005 `Review:` lines; ARCHITECT.md → Contract stability.
-
-**Readiness (SPEC, 2026-11-25 @ a747bcb):**
-- checked: today `validateRecord` accepts `reviewer.name: " "`, and reports `/schema must be equal to constant` and `/reviewer/kind must be equal to one of the allowed values`, naming neither value — scratch probe.
-- checked: Ajv 8 puts the values on the error. `enum` → `params.allowedValues` (array); `const` → `params.allowedValue`; `pattern: "\\S"` → message `must match pattern "\S"`, `params.pattern: "\\S"`. Strict mode accepts `pattern` next to `minLength` — scratch probe.
-- checked: the four `minLength: 1` sites are `pr.head_sha` (schema ~line 28), `reviewer.name` (~44), `findings[].summary` (~75) and `questions[].question` (~98).
-- after TASK-013: line numbers move, and `findings` gains `ref` and `reason` (already `\S`) and the `allOf` block. `describeError` sits behind TASK-013's `if`-error filter. Re-read the schema and `validate-record.ts` before editing.
-
-**Files and ordered work steps:**
-1. `schema/review-record.v1.json`: add `"pattern": "\\S"` to the four fields above. Extend the `pr.head_sha` description with the stale rule the code uses: "The full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's head, shows the review as stale" (mirrors `README.md`).
-2. `src/core/validate-record.ts` `describeError` (line 18):
-   - `enum` → `${path} must be one of: ${allowedValues.join(', ')}`.
-   - `const` → `${path} must be "${allowedValue}"`.
-   - `pattern` with `params.pattern === '\\S'` → `${path} must not be blank`.
-   - Anything else stays as it is. Narrow `params` with type guards, no `any`.
-3. Tests first, seen red, in `test/schema.test.ts`:
-   - Each of the four fields set to `"   "` → `ok: false`, error `<path> must not be blank`.
-   - `kind: "bot"` → `/reviewer/kind must be one of: human, ai`.
-   - `schema: "v0"` → `/schema must be "review-record/v1"`.
-   - `brief-example.json` still `ok: true`.
-4. `npm run build`, then commit both `dist/` bundles (both embed the schema).
-- Not structural: the work stays inside the core box.
-
-**Ready re-check (BUILD, 2026-11-25, batch TASK-015, earlier members only):** `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-014` on the six files named stale. The `after TASK-013` premise holds: the four `minLength: 1` sites are unchanged (`head_sha`, `reviewer.name`, `findings[].summary`, `questions[].question`), and `describeError` now sits behind the `if`-error filter, as the card expected. One correction from TASK-013's report: `pattern` *beside* `minLength: 1` gives `""` two errors per field; TASK-013 dropped `minLength` on `ref`/`reason` for that reason, so this card does the same (`"\\S"` already rejects `""`, so what is accepted is unchanged; only the error count is). TASK-014 touched only the README CLI section and `dist/cli`, nothing this card edits. Folds from TASK-013's review taken here: every `\S` error (including `ref`/`reason`) reads `must not be blank`; README says `ref`/`reason` are non-blank and ignored on any other status.
-
----
-
 ### TASK-010: Neutralise HTML in record text on the check page
 **Status:** TODO  
 **Priority:** Normal  
@@ -314,6 +267,89 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-015: Batch A — contract and CLI before v1 (TASK-013, TASK-014, TASK-009)
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** Critical  
+**Duration:** 1.5–2 days (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of the finding-status schema change, the CLI missing-file refusal and the schema strictness fix, reviewed and approved once at the end.  
+**Batch:** TASK-013, TASK-014, TASK-009  
+**Questions:** none  
+**Review:** members carry their own reviews (each Claude Code `/code-review`, high); cross-task review of the shared files (independent reviewer, high) — none material / none advisory, 1 round
+**Checks at approve:** batch approved 2026-11-25; members committed in order  
+
+**Outcome (2026-11-25):** all three members approved at one review stop and committed in batch order — TASK-013 (fe1ea5b), TASK-014 (fdf0078), TASK-009 (the commit carrying this card). The owner accepted TASK-014's review widening of "missing file" beyond ENOENT, and said yes to the `head_sha` hex card from TASK-009's review (filed as TASK-017). Each member ran in its own sub-agent; the machine was held awake throughout.
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the first half. Each member is built in a fresh context with its own review gate (high tier: schema contract, token handling), with one review stop after the last ([`skills/batch-build`](../skills/batch-build/SKILL.md)).
+
+Readiness (2026-11-25 @ 5ee496f): 7 open cards, 6 ready, 0 not ready. All six BUILD cards have had their premises run (scratch probes recorded on each card). TASK-009's `after TASK-013` premise is met earlier in this list.
+
+Left out: **TASK-006**, which is `Actor: agent+human` with user-run steps (repo, settings, pushes) and runs last, on the finished code.
+
+Why two batches, one after the other: every card rebuilds `dist/` (both bundles embed the schema or the CLI), and TASK-013 and TASK-014 both edit `README.md`. So no two cards are disjoint, and they can't run in parallel sessions. Six cards is over the daytime cap of 5, so they're split 3 + 3, in plan order. This batch holds the contract changes, which must land before v1 is tagged. **TASK-016 runs after it.** A stop early here skips every later member, since all of them share `dist/`. No `IN_PROGRESS` card to start after.
+
+**Acceptance Criteria:**
+- [x] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
+- [x] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
+
+---
+
+### TASK-009: Schema strictness before v1 ships
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** High  
+**Duration:** 2–4 hours  
+**Category:** Backend  
+**Depends On:** TASK-013  
+**Summary:** Decide and apply, before release, whether required text fields reject whitespace only, and make enum/const errors name the allowed values.  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Ajv error params probed; rests on TASK-013 (`after TASK-013` below)  
+**Source:** TASK-001 review (card d — owner decides; one-way door after release), TASK-005 review (fold)  
+**Questions:** none  
+**Review:** Claude Code `/code-review` skill (high) — 0 material / 5 advisory, 1 round. Structure gate: not structural.
+**Checks at approve:** approved 2026-11-25 at the batch review stop; the review's head_sha finding filed as TASK-017; optional local validate check not run by the user; suite 181 green  
+
+**Description:** In `schema/review-record.v1.json`, `reviewer.name`, `summary`, `question` and `pr.head_sha` accept whitespace-only strings (`minLength: 1`). After v1 ships the schema may only gain optional fields, so tightening is possible only now. Also: Ajv enum/const errors say "must be equal to one of the allowed values" without naming them (`src/core/validate-record.ts`). **Fold (TASK-005 review):** the `head_sha` description in the schema does not state the 7-character stale-match rule the code uses.
+
+**Owner's decision (2026-11-25):** reject whitespace-only values on the required text fields (`reviewer.name`, `findings[].summary`, `questions[].question`, `pr.head_sha` — the four `minLength: 1` sites in the schema), e.g. `pattern: "\\S"` beside `minLength: 1`. Depends on TASK-013 (added 2026-11-25): same schema block and fixtures; TASK-013 already applies this rule to its new `ref` and `reason` fields, so this card covers the four existing fields only.
+
+**Technical Constraints:** schema change stays v1-compatible only if done before release.
+
+**Acceptance Criteria:**
+- [x] Owner's decision recorded on this card.
+- [x] Schema, types and fixtures updated; tests for each tightened field seen red first. (Types unchanged: the four fields stay `string`. No fixture needed a change: none has a blank field; the new tests build records with `buildRecord`. 8 new tests seen red before the schema and validator edits.)
+- [x] Enum/const errors list the allowed values; `head_sha` description states the stale rule.
+
+**References:** TASK-001, TASK-005 `Review:` lines; ARCHITECT.md → Contract stability.
+
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: today `validateRecord` accepts `reviewer.name: " "`, and reports `/schema must be equal to constant` and `/reviewer/kind must be equal to one of the allowed values`, naming neither value — scratch probe.
+- checked: Ajv 8 puts the values on the error. `enum` → `params.allowedValues` (array); `const` → `params.allowedValue`; `pattern: "\\S"` → message `must match pattern "\S"`, `params.pattern: "\\S"`. Strict mode accepts `pattern` next to `minLength` — scratch probe.
+- checked: the four `minLength: 1` sites are `pr.head_sha` (schema ~line 28), `reviewer.name` (~44), `findings[].summary` (~75) and `questions[].question` (~98).
+- after TASK-013: line numbers move, and `findings` gains `ref` and `reason` (already `\S`) and the `allOf` block. `describeError` sits behind TASK-013's `if`-error filter. Re-read the schema and `validate-record.ts` before editing.
+
+**Files and ordered work steps:**
+1. `schema/review-record.v1.json`: add `"pattern": "\\S"` to the four fields above. Extend the `pr.head_sha` description with the stale rule the code uses: "The full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's head, shows the review as stale" (mirrors `README.md`).
+2. `src/core/validate-record.ts` `describeError` (line 18):
+   - `enum` → `${path} must be one of: ${allowedValues.join(', ')}`.
+   - `const` → `${path} must be "${allowedValue}"`.
+   - `pattern` with `params.pattern === '\\S'` → `${path} must not be blank`.
+   - Anything else stays as it is. Narrow `params` with type guards, no `any`.
+3. Tests first, seen red, in `test/schema.test.ts`:
+   - Each of the four fields set to `"   "` → `ok: false`, error `<path> must not be blank`.
+   - `kind: "bot"` → `/reviewer/kind must be one of: human, ai`.
+   - `schema: "v0"` → `/schema must be "review-record/v1"`.
+   - `brief-example.json` still `ok: true`.
+4. `npm run build`, then commit both `dist/` bundles (both embed the schema).
+- Not structural: the work stays inside the core box.
+
+**Ready re-check (BUILD, 2026-11-25, batch TASK-015, earlier members only):** `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-014` on the six files named stale. The `after TASK-013` premise holds: the four `minLength: 1` sites are unchanged (`head_sha`, `reviewer.name`, `findings[].summary`, `questions[].question`), and `describeError` now sits behind the `if`-error filter, as the card expected. One correction from TASK-013's report: `pattern` *beside* `minLength: 1` gives `""` two errors per field; TASK-013 dropped `minLength` on `ref`/`reason` for that reason, so this card does the same (`"\\S"` already rejects `""`, so what is accepted is unchanged; only the error count is). TASK-014 touched only the README CLI section and `dist/cli`, nothing this card edits. Folds from TASK-013's review taken here: every `\S` error (including `ref`/`reason`) reads `must not be blank`; README says `ref`/`reason` are non-blank and ignored on any other status.
+
+---
 
 ### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
 **Status:** COMPLETED  

@@ -15,8 +15,32 @@ const ajv = new Ajv2020({ strict: true, allErrors: true });
 (addFormats as unknown as (a: Ajv2020) => void)(ajv);
 const check = ajv.compile<ReviewRecord>(schema);
 
+// The schema's own pattern for "must not be blank". Ajv would print it as
+// `must match pattern "\S"`, which a reader of the check cannot act on.
+const NOT_BLANK_PATTERN = '\\S';
+
+function isStringArray(value: unknown): value is ReadonlyArray<string> {
+  return Array.isArray(value) && value.every((v) => typeof v === 'string');
+}
+
+// Ajv's enum and const messages say "one of the allowed values" without naming
+// them; a reviewer fixing the file needs the values, so they are spelled out.
+function describeMessage(error: ErrorObject): string {
+  const params: Record<string, unknown> = error.params;
+  if (error.keyword === 'enum' && isStringArray(params['allowedValues'])) {
+    return `must be one of: ${params['allowedValues'].join(', ')}`;
+  }
+  if (error.keyword === 'const' && typeof params['allowedValue'] === 'string') {
+    return `must be "${params['allowedValue']}"`;
+  }
+  if (error.keyword === 'pattern' && params['pattern'] === NOT_BLANK_PATTERN) {
+    return 'must not be blank';
+  }
+  return error.message ?? 'is invalid';
+}
+
 function describeError(error: ErrorObject): string {
-  return `${error.instancePath || '(root)'} ${error.message ?? 'is invalid'}`;
+  return `${error.instancePath || '(root)'} ${describeMessage(error)}`;
 }
 
 // A failed if/then also reports `must match "then" schema` on the finding,

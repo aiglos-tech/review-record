@@ -131,6 +131,61 @@ describe('schema/review-record.v1.json', () => {
     expect(validateRecord(buildRecord({ findings: [finding] })).ok).toBe(true);
   });
 
+  // TASK-009: the four required text fields reject a blank value with one
+  // error each, whether empty or whitespace only.
+  it.each([
+    ['/pr/head_sha', (v: string) => ({ pr: { repo: 'o/r', number: 1, head_sha: v } })],
+    ['/reviewer/name', (v: string) => ({ reviewer: { name: v, kind: 'human' } })],
+    [
+      '/findings/0/summary',
+      (v: string) => ({ findings: [{ severity: 'advisory', summary: v, status: 'fixed' }] }),
+    ],
+    ['/questions/0/question', (v: string) => ({ questions: [{ question: v, answered: false }] })],
+  ])('rejects a blank %s with one "must not be blank" error', (path, override) => {
+    for (const value of ['', '   ', ' \t\n']) {
+      expect(validateRecord(buildRecord(override(value)))).toEqual({
+        ok: false,
+        errors: [`${path} must not be blank`],
+      });
+    }
+  });
+
+  it('accepts required text fields with surrounding whitespace', () => {
+    const record = buildRecord({
+      reviewer: { name: ' Reviewer ', kind: 'human' },
+      findings: [{ severity: 'advisory', summary: ' s ', status: 'fixed' }],
+      questions: [{ question: ' Why? ', answered: false }],
+    });
+    expect(validateRecord(record).ok).toBe(true);
+  });
+
+  it('reports a blank ref or reason as "must not be blank"', () => {
+    const finding = { severity: 'advisory', summary: 's', status: 'carded', ref: '  ' };
+    expect(validateRecord(buildRecord({ findings: [finding] }))).toEqual({
+      ok: false,
+      errors: ['/findings/0/ref must not be blank'],
+    });
+  });
+
+  it('names the allowed values on an enum error', () => {
+    const result = validateRecord(buildRecord({ reviewer: { name: 'R', kind: 'bot' } }));
+    expect(result).toEqual({ ok: false, errors: ['/reviewer/kind must be one of: human, ai'] });
+  });
+
+  it('names the allowed value on a const error', () => {
+    const result = validateRecord(buildRecord({ schema: 'v0' }));
+    expect(result).toEqual({ ok: false, errors: ['/schema must be "review-record/v1"'] });
+  });
+
+  it('keeps other error messages as Ajv writes them', () => {
+    const result = validateRecord(buildRecord({ pr: { repo: 'name', number: 1, head_sha: 'a' } }));
+    expect(result).toEqual({ ok: false, errors: ['/pr/repo must match pattern "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"'] });
+  });
+
+  it('states the stale rule in the head_sha description', () => {
+    expect(schema.properties.pr.properties.head_sha.description).toContain('at least 7 characters');
+  });
+
   it('accepts empty findings and questions', () => {
     expect(validateRecord(buildRecord()).ok).toBe(true);
   });
