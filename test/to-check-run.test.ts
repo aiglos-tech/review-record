@@ -39,7 +39,7 @@ function hugeRecord(): RecordShape {
   const findings = Array.from({ length: 3_000 }, (_, i) => ({
     severity: i % 2 === 0 ? 'material' : 'advisory',
     summary: `Finding number ${i} with enough words to take up some room in the table`,
-    status: i % 3 === 0 ? 'recorded' : 'fixed',
+    ...(i % 3 === 0 ? { status: 'carded', ref: `VOVO-${i}` } : { status: 'fixed' }),
   }));
   return withSha(HEAD, { findings });
 }
@@ -62,7 +62,7 @@ describe('toCheckRun', () => {
 
   it('titles a valid record with a one-line digest', async () => {
     const run = toCheckRun(await load(fixtureText('brief-example.json')), TARGET);
-    expect(run.output.title).toBe('2 rounds · 1 material (1 fixed) · 1 advisory · 1/1 questions answered');
+    expect(run.output.title).toBe('2 rounds · 1 material (1 fixed) · 2 advisory · 1/1 questions answered');
   });
 
   it('shows the summary table with the reviewer, counts and task', async () => {
@@ -70,13 +70,15 @@ describe('toCheckRun', () => {
     const summary = run.output.summary;
     expect(summary).toContain('| Reviewer | Claude Code Review (ai, tier high) |');
     expect(summary).toContain('| Rounds | 2 |');
-    expect(summary).toContain('| Material findings | 1 (1 fixed, 0 recorded) |');
-    expect(summary).toContain('| Advisory findings | 1 (0 fixed, 1 recorded) |');
+    expect(summary).toContain('| Material findings | 1 (1 fixed, 0 carded, 0 dropped) |');
+    expect(summary).toContain('| Advisory findings | 2 (0 fixed, 1 carded, 1 dropped) |');
     expect(summary).toContain('| Questions answered | 1 of 1 |');
     expect(summary).toContain('| Task | VOVO-123 |');
     expect(summary).toContain('| Recorded at | 2026-10-22T10:00:00Z |');
-    expect(summary).toContain('| Severity | Status | Summary |');
-    expect(summary).toContain('| material | fixed | Discount applied twice on retry |');
+    expect(summary).toContain('| Severity | Status | Ref / reason | Summary |');
+    expect(summary).toContain('| material | fixed | — | Discount applied twice on retry |');
+    expect(summary).toContain('| advisory | carded | VOVO-131 | Retry helper has no timeout |');
+    expect(summary).toContain('| advisory | dropped | Naming only, no behaviour change. | Rename helper for clarity |');
     expect(summary.trimEnd().endsWith('Attested by this repository, not proven.')).toBe(true);
   });
 
@@ -140,16 +142,31 @@ describe('toCheckRun', () => {
     expect(sameRepo.output.summary).not.toMatch(/different repository/i);
   });
 
-  it('lists material findings left unfixed', async () => {
+  it('lists material findings left unfixed, each with its ref or reason', async () => {
     const run = toCheckRun(await loadShape(withSha(HEAD, {
       findings: [
-        { severity: 'material', summary: 'Race on retry', status: 'recorded' },
+        { severity: 'material', summary: 'Race on retry', status: 'carded', ref: 'VOVO-131' },
         { severity: 'material', summary: 'Fixed thing', status: 'fixed' },
+        { severity: 'material', summary: 'Legacy path', status: 'dropped', reason: 'Removed next release.' },
+        { severity: 'advisory', summary: 'Naming', status: 'dropped', reason: 'Style only.' },
       ],
     })), TARGET);
-    expect(run.output.summary).toContain('Material findings not fixed');
-    expect(run.output.summary).toContain('- Race on retry');
-    expect(run.output.summary).not.toContain('- Fixed thing');
+    const summary = run.output.summary;
+    expect(summary).toContain('Material findings not fixed');
+    expect(summary).toContain('- Race on retry — carded: VOVO-131');
+    expect(summary).toContain('- Legacy path — dropped: Removed next release.');
+    expect(summary).not.toContain('- Fixed thing');
+    expect(summary).not.toContain('- Naming');
+    expect(summary).toContain('| Material findings | 3 (1 fixed, 1 carded, 1 dropped) |');
+    expect(summary).toContain('| Advisory findings | 1 (0 fixed, 0 carded, 1 dropped) |');
+  });
+
+  it('neutralises | and line breaks in a ref or reason', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [{ severity: 'material', summary: 's', status: 'dropped', reason: 'a | b\nc' }],
+    })), TARGET);
+    expect(run.output.summary).toContain('- s — dropped: a \\| b c');
+    expect(run.output.summary).toContain('| material | dropped | a \\| b c | s |');
   });
 
   it('has no unfixed section when every material finding is fixed', async () => {
@@ -174,7 +191,7 @@ describe('toCheckRun', () => {
       findings: [{ severity: 'advisory', summary: nasty, status: 'fixed' }],
     });
     const run = toCheckRun(await loadShape(shape), TARGET);
-    expect(run.output.summary).toContain('| advisory | fixed | a \\| b c d ```` e |');
+    expect(run.output.summary).toContain('| advisory | fixed | — | a \\| b c d ```` e |');
     expect(run.output.summary).toContain('| Reviewer | Eve \\| x y (human) |');
     // The fence is longer than any backtick run, so the block still parses back.
     expect(JSON.parse(fencedJson(run.output.text))).toEqual(shape);

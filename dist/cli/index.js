@@ -35885,7 +35885,7 @@ var _2020 = __nccwpck_require__(2210);
 var dist = __nccwpck_require__(2815);
 var dist_default = /*#__PURE__*/__nccwpck_require__.n(dist);
 ;// CONCATENATED MODULE: ./schema/review-record.v1.json
-const review_record_v1_namespaceObject = /*#__PURE__*/JSON.parse('{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:review-record:v1","title":"review-record v1","description":"A code review\'s record, written by the reviewer and published on the pull request as a check. Attested by the repository, not proven. Version 1 may only gain optional fields; any other change is a new version. Unknown extra fields are allowed and ignored.","type":"object","required":["schema","pr","reviewer","rounds","findings","questions","recorded_at"],"properties":{"schema":{"description":"The format and version of this record.","const":"review-record/v1"},"pr":{"description":"The pull request this review is for.","type":"object","required":["repo","number","head_sha"],"properties":{"repo":{"description":"The repository, as owner/name.","type":"string","pattern":"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},"number":{"description":"The pull request number.","type":"integer","minimum":1},"head_sha":{"description":"The commit reviewed. If it does not match the pull request\'s current head, the review is shown as stale.","type":"string","minLength":1}}},"task_ref":{"description":"Optional. The issue key or item id the pull request is for. If absent, it is read from the pull request title.","type":"string"},"reviewer":{"description":"Who reviewed.","type":"object","required":["name","kind"],"properties":{"name":{"description":"The reviewer\'s name.","type":"string","minLength":1},"kind":{"description":"Whether the reviewer is a human or an AI.","enum":["human","ai"]},"tier":{"description":"Optional. Free text; high, medium or low recommended.","type":"string"}}},"rounds":{"description":"How many review rounds the change took.","type":"integer","minimum":1},"findings":{"description":"What the review found. May be empty.","type":"array","items":{"type":"object","required":["severity","summary","status"],"properties":{"severity":{"description":"material: correctness, security, money, data integrity or a contract. advisory: style, naming or minor.","enum":["material","advisory"]},"summary":{"description":"One line describing the finding.","type":"string","minLength":1},"status":{"description":"fixed, or recorded (left as is). A recorded material finding is allowed, but visible.","enum":["fixed","recorded"]}}}},"questions":{"description":"Questions raised during the review. May be empty.","type":"array","items":{"type":"object","required":["question","answered"],"properties":{"asked_by":{"description":"Optional. Who asked.","type":"string"},"question":{"description":"The question.","type":"string","minLength":1},"answer":{"description":"Optional. The answer given.","type":"string"},"answered":{"description":"Whether the question was answered.","type":"boolean"}}}},"recorded_at":{"description":"When the record was written, as an RFC 3339 date-time.","type":"string","format":"date-time"}}}');
+const review_record_v1_namespaceObject = /*#__PURE__*/JSON.parse('{"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"urn:review-record:v1","title":"review-record v1","description":"A code review\'s record, written by the reviewer and published on the pull request as a check. Attested by the repository, not proven. Version 1 may only gain optional fields; any other change is a new version. Unknown extra fields are allowed and ignored.","type":"object","required":["schema","pr","reviewer","rounds","findings","questions","recorded_at"],"properties":{"schema":{"description":"The format and version of this record.","const":"review-record/v1"},"pr":{"description":"The pull request this review is for.","type":"object","required":["repo","number","head_sha"],"properties":{"repo":{"description":"The repository, as owner/name.","type":"string","pattern":"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"},"number":{"description":"The pull request number.","type":"integer","minimum":1},"head_sha":{"description":"The commit reviewed. If it does not match the pull request\'s current head, the review is shown as stale.","type":"string","minLength":1}}},"task_ref":{"description":"Optional. The issue key or item id the pull request is for. If absent, it is read from the pull request title.","type":"string"},"reviewer":{"description":"Who reviewed.","type":"object","required":["name","kind"],"properties":{"name":{"description":"The reviewer\'s name.","type":"string","minLength":1},"kind":{"description":"Whether the reviewer is a human or an AI.","enum":["human","ai"]},"tier":{"description":"Optional. Free text; high, medium or low recommended.","type":"string"}}},"rounds":{"description":"How many review rounds the change took.","type":"integer","minimum":1},"findings":{"description":"What the review found. May be empty.","type":"array","items":{"type":"object","required":["severity","summary","status"],"properties":{"severity":{"description":"material: correctness, security, money, data integrity or a contract. advisory: style, naming or minor.","enum":["material","advisory"]},"summary":{"description":"One line describing the finding.","type":"string","minLength":1},"status":{"description":"What happened to the finding: fixed, carded or dropped. Not fixing is allowed, but the finding must say where it went: carded requires ref, dropped requires reason. A material finding that is carded or dropped is allowed, but visible, with its ref or reason.","enum":["fixed","carded","dropped"]},"ref":{"description":"Required when status is carded: a non-blank string, the card id or issue URL that will fix the finding, e.g. VOVO-131 or https://github.com/o/r/issues/7. Ignored on any other status, whatever its value."},"reason":{"description":"Required when status is dropped: a non-blank string, why the finding will not be fixed. Ignored on any other status, whatever its value."}},"allOf":[{"if":{"properties":{"status":{"const":"carded"}},"required":["status"]},"then":{"required":["ref"],"properties":{"ref":{"type":"string","pattern":"\\\\S"}}}},{"if":{"properties":{"status":{"const":"dropped"}},"required":["status"]},"then":{"required":["reason"],"properties":{"reason":{"type":"string","pattern":"\\\\S"}}}}]}},"questions":{"description":"Questions raised during the review. May be empty.","type":"array","items":{"type":"object","required":["question","answered"],"properties":{"asked_by":{"description":"Optional. Who asked.","type":"string"},"question":{"description":"The question.","type":"string","minLength":1},"answer":{"description":"Optional. The answer given.","type":"string"},"answered":{"description":"Whether the question was answered.","type":"boolean"}}}},"recorded_at":{"description":"When the record was written, as an RFC 3339 date-time.","type":"string","format":"date-time"}}}');
 ;// CONCATENATED MODULE: ./src/core/validate-record.ts
 
 
@@ -35900,11 +35900,18 @@ const check = ajv.compile(review_record_v1_namespaceObject);
 function describeError(error) {
     return `${error.instancePath || '(root)'} ${error.message ?? 'is invalid'}`;
 }
+// A failed if/then also reports `must match "then" schema` on the finding,
+// beside the real error naming the missing field. It adds nothing a reader can
+// act on, so each missing ref or reason is reported once.
+function isConditionalWrapper(error) {
+    return error.keyword === 'if';
+}
 function validateRecord(data) {
     if (check(data)) {
         return { ok: true, record: data };
     }
-    return { ok: false, errors: (check.errors ?? []).map(describeError) };
+    const errors = (check.errors ?? []).filter((e) => !isConditionalWrapper(e));
+    return { ok: false, errors: errors.map(describeError) };
 }
 
 ;// CONCATENATED MODULE: ./src/core/load-record.ts
@@ -35970,8 +35977,20 @@ function plural(n, word) {
 }
 function countBySeverity(findings, severity) {
     const matching = findings.filter((f) => f.severity === severity);
-    const fixed = matching.filter((f) => f.status === 'fixed').length;
-    return { total: matching.length, fixed, recorded: matching.length - fixed };
+    const count = (status) => matching.filter((f) => f.status === status).length;
+    return { total: matching.length, fixed: count('fixed'), carded: count('carded'), dropped: count('dropped') };
+}
+// Where an unfixed finding went: the card that will fix it, or why it will not
+// be fixed. Raw text; every caller passes it through cell().
+function destinationOf(finding) {
+    switch (finding.status) {
+        case 'fixed':
+            return undefined;
+        case 'carded':
+            return finding.ref;
+        case 'dropped':
+            return finding.reason;
+    }
 }
 function isStale(recordSha, headSha) {
     // A short prefix could match an unrelated commit, so under 7 characters
@@ -36014,7 +36033,7 @@ function overviewTable(record, target) {
     const advisory = countBySeverity(record.findings, 'advisory');
     const answered = record.questions.filter((q) => q.answered).length;
     const tier = reviewer.tier === undefined ? '' : `, tier ${cell(reviewer.tier)}`;
-    const counts = (c) => `${c.total} (${c.fixed} fixed, ${c.recorded} recorded)`;
+    const counts = (c) => `${c.total} (${c.fixed} fixed, ${c.carded} carded, ${c.dropped} dropped)`;
     return [
         '| Field | Value |',
         '|---|---|',
@@ -36035,11 +36054,14 @@ function join(blocks) {
 // lines included, still fits.
 function validSummary(record, target) {
     const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
-    const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status === 'recorded');
-    const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)}`);
-    const detailRows = record.findings.map((f) => `| ${f.severity} | ${f.status} | ${cell(f.summary)} |`);
+    const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
+    const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
+    const detailRows = record.findings.map((f) => {
+        const destination = destinationOf(f);
+        return `| ${f.severity} | ${f.status} | ${destination === undefined ? '—' : cell(destination)} | ${cell(f.summary)} |`;
+    });
     const unfixedHead = ['**Material findings not fixed**'];
-    const detailHead = ['| Severity | Status | Summary |', '|---|---|---|'];
+    const detailHead = ['| Severity | Status | Ref / reason | Summary |', '|---|---|---|---|'];
     const build = (u, d, truncated) => join([
         ...fixedPart,
         unfixed.length > 0 ? [...unfixedHead, ...unfixedRows.slice(0, u)] : [],

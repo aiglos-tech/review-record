@@ -22,87 +22,129 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-1. TASK-014 · BUILD · your go on option (a)/(b), asked first — *placement to confirm* (filed by TASK-012's review)
-2. TASK-013 · BUILD · — (Critical; schema change before v1 is tagged)
+0. TASK-015 · BUILD · — batch A: TASK-013, TASK-014, TASK-009 (your approval of the batch first)
+0. TASK-016 · BUILD · — batch B: TASK-008, TASK-010, TASK-011 (after TASK-015 is approved)
+2. TASK-014 · BUILD · — (owner chose (a) 2026-11-25; shares README and `dist/cli` with TASK-013, so after it)
 3. TASK-009 · BUILD · — (after TASK-013: same schema and fixtures)
 4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
 5. TASK-010 · BUILD · — (owner decided 2026-11-25)
 6. TASK-011 · BUILD · — (owner decided 2026-11-25)
 7. TASK-006 · SPEC · — (agent+human, no source; last, on the finished code)
 
+_Order changed 2026-11-25 (after TASK-012): TASK-014 placed second, behind the Critical schema change._
 _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 move from SPEC to BUILD; TASK-006 (the real run) runs last, so it tests the finished code._
 
 ---
 
 ## TODO
 
-### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
+### TASK-015: Batch A — contract and CLI before v1 (TASK-013, TASK-014, TASK-009)
+**Status:** IN_PROGRESS  
+**Priority:** Critical  
+**Duration:** 1.5–2 days (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of the finding-status schema change, the CLI missing-file refusal and the schema strictness fix, reviewed and approved once at the end.  
+**Batch:** TASK-013, TASK-014, TASK-009  
+**Questions:** none  
+**Review:** —
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the first half. Each member is built in a fresh context with its own review gate (high tier: schema contract, token handling), with one review stop after the last ([`skills/batch-build`](../skills/batch-build/SKILL.md)).
+
+Readiness (2026-11-25 @ 5ee496f): 7 open cards, 6 ready, 0 not ready. All six BUILD cards have had their premises run (scratch probes recorded on each card). TASK-009's `after TASK-013` premise is met earlier in this list.
+
+Left out: **TASK-006**, which is `Actor: agent+human` with user-run steps (repo, settings, pushes) and runs last, on the finished code.
+
+Why two batches, one after the other: every card rebuilds `dist/` (both bundles embed the schema or the CLI), and TASK-013 and TASK-014 both edit `README.md`. So no two cards are disjoint, and they can't run in parallel sessions. Six cards is over the daytime cap of 5, so they're split 3 + 3, in plan order. This batch holds the contract changes, which must land before v1 is tagged. **TASK-016 runs after it.** A stop early here skips every later member, since all of them share `dist/`. No `IN_PROGRESS` card to start after.
+
+**Acceptance Criteria:**
+- [ ] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
+- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
+
+---
+
+### TASK-016: Batch B — size cap, HTML escaping, fork hint (TASK-008, TASK-010, TASK-011)
 **Status:** TODO  
+**Priority:** High  
+**Duration:** 1–1.5 days (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of the record size cap, HTML escaping on the check page and the 403-only fork hint, reviewed and approved once at the end.  
+**Batch:** TASK-008, TASK-010, TASK-011  
+**Questions:** none  
+**Review:** —
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the second half. **Starts after TASK-015 is approved**, because it shares `dist/` with every TASK-015 member, and TASK-008 and TASK-010 edit `src/core/to-check-run.ts`, which TASK-013 rewrites. Readiness and the cards left out are as on TASK-015. Before this batch starts, the listing must read `ready` for each member. TASK-013's changes will make some stale, and the members' brief re-checks only what changed.
+
+**Acceptance Criteria:**
+- [ ] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
+- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
+
+---
+
+### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 2–3 hours  
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A token typed anywhere in `review-record publish` (as `<file>`, `--title` or `--sha`, in any format) is never published in the check or echoed, and publish works without a home folder.  
+**Ready:** 2026-11-25 @ 5ee496f — leak reproduced through `runCli` with fake deps; owner chose (a) (below)  
 **Source:** TASK-012 review (card c — security; loop rule ended the review)  
 **Questions:** none  
-**Review:** —
+**Review:** Claude Code `/code-review` skill (high) — 1 material / 11 advisory, 2 rounds. Structure gate: not structural (inside the cli entry box; SYSTEM_MAP seam row refreshed)
 
 **Description:** TASK-012 refuses a `<file>` that looks like a *prefixed* GitHub token. The guard is a pattern list, and round 2 found shapes it misses: a pre-2021 classic token (40 hex characters, no prefix), and a prefixed token inside other text (`token=ghp_…`, `Bearer ghp_…`). Typed as `<file>`, the file is not found, and the core publishes "No review record was found at <value>." in a public check. Adding patterns does not converge. **Owner decision first — options:** (a) **recommended:** `publish` refuses a missing file (exit 1, `file not found: <shown path>`, nothing posted). Then a typed `<file>` reaches the check only when it names a real file, so no token shape matters. Cost: the CLI no longer posts the neutral "no record" check the Action posts — BRIEF §5.6 says the CLI publishes "the same check", so the README and §5.6's wording need the owner's go. (b) Keep the parity and widen the guard: search for a prefixed token anywhere in the value, plus `^[0-9a-f]{40}$`. Cheap, but it stays a blocklist. **Folds (TASK-012 review):** `--title` is published as the task fallback and `--sha` is sent to the API, and neither is checked for a token shape → apply `looksLikeToken` to every string option (refuse, exit 2, not echoed). `homedir()` in `src/bin/cli.ts` throws when there is no HOME and no passwd entry (a container run with an arbitrary `--user`) → catch it and treat it as "no home", which makes `findRepoRoot` find no repo and show the file name only.
 
 **Technical Constraints:** high tier (token handling). The core stays path-agnostic (Critical Rule 4); every check lives in `src/cli.ts`. Rebuild `dist/cli`; `dist/action` must stay byte-identical.
 
-**Acceptance Criteria:**
-- [ ] The owner's option recorded on this card.
-- [ ] (a) `publish missing.json …` → exit 1, zero `createClient` calls; or (b) `publish 0123…(40 hex)` and `publish token=ghp_<36>` → exit 2, not echoed. Test seen red first.
-- [ ] `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`. Test seen red first.
-- [ ] `findRepoRoot` wiring survives a throwing `homedir()` → the file name is shown. Test seen red first (extract the bin wiring into `src/cli.ts` if needed, so the throw can be injected).
-- [ ] README CLI section matches.
+**Owner's decision (2026-11-25): option (a).** `publish` refuses a missing file and posts nothing. BRIEF §2.3 and §5.6 now say so (revision note at the top of the brief).
 
-**References:** TASK-012 `Review:` line; `src/cli.ts` `TOKEN_SHAPE`, `looksLikeToken`, `publish`, `runCli`; `src/bin/cli.ts` `repoRootOf` wiring.
+**Readiness (SPEC, 2026-11-25 @ 5ee496f):**
+- checked: with fake deps through `runCli` (scratch probe), these three values typed as `<file>` each exit 0 and post `No review record was found at <value>.` in full: a 40-hex token, `Bearer ghp_<36>`, and a plain `missing.json`. `--title ghp_<36>` and `--sha ghp_<36>` each exit 0 and post.
+- checked: how far each fold actually reaches. `--title` reaches the check only through the `TASK_IN_TITLE` match (`/\b[A-Z][A-Z0-9]+-\d+\b/`), which a token can't satisfy, because a token has no hyphen. `--sha` appears in the stale warning only if GitHub accepts it as a commit. So both folds are defence in depth: cheap, and kept as filed.
+- checked: two existing tests encode the old behaviour and must change. `test/cli.test.ts:157` ("publishes a neutral check for a missing file, and exits 0") becomes "refuses a missing file: exit 1, nothing posted". The Action-parity test near line 223 uses a missing record to make the path visible; switch it to an **invalid** record, which also shows the path.
+- Decided here (cheap to undo):
+  - The missing-file message echoes the shown path through `echo()`, so a prefixed token typed as `<file>` still prints as a placeholder. An unrecognised token shape can reach the user's own stderr, but never the check.
+  - No home folder → `findRepoRoot` finds no repo, and only the file name is shown (fails closed).
 
-### TASK-013: Finding status says what happened — `fixed | carded | dropped`
-**Status:** TODO  
-**Priority:** Critical  
-**Duration:** 0.5–1 day  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** A finding's `status` is `fixed`, `carded` (with the `ref` that will fix it) or `dropped` (with the `reason`), replacing `recorded`, in the schema, types, check output, tests and README, before v1 is tagged.  
-**Ready:** 2026-11-25 @ a0e8ac9 — schema technique probed (below); file sites read at HEAD  
-**Source:** BRIEF §2.1, §2.2, §5.1 (owner's revision 2026-11-25)  
-**Questions:** none  
-**Review:** —
+**Build check (BUILD, 2026-11-25, batch TASK-015):** listing read `stale (earlier members only)`: README.md, dist/action, dist/cli. Re-checked `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-013`: TASK-013's README hunks are the record-format section only, not the CLI section; `dist/` is rebuilt here anyway. Card stands. "Byte-identical `dist/action`" read as identical to the tree after TASK-013 — confirmed with `cmp` after each build.
 
-**Description:** `recorded` says only that a finding was left. The owner's revision makes every unfixed finding say where it went: `carded` + `ref` (a card id or issue URL), or `dropped` + `reason`. This mirrors the workflow's own verdicts (a *fold* is `carded` with the card it was folded into). It edits v1 in place, which Contract stability allows only because v1 has not been tagged; after tagging it would be a v2. `recorded` becomes invalid, with no compatibility alias: there are no published records to protect.
-
-**Technical Constraints:** high tier (public schema contract, ARCHITECT → high-risk surfaces). Critical Rules 2 (`Finding` stays an input type), 6, 7 (no `any`; the union below makes a carded finding without `ref` unrepresentable), immutability. `ref` and `reason` are any non-blank string (`minLength: 1`, `pattern: "\\S"`, the owner's TASK-009 rule applied to the new fields now); no URL or id pattern, since keys differ per tracker. `ref`/`reason` on another status are allowed and ignored (unknown-field rule).
-- checked 2026-11-25: Ajv2020 `strict` + `allErrors` with `allOf: [{ if: {properties:{status:{const:'carded'}}, required:['status']}, then: { required: ['ref'], properties: { ref: true } } }, …dropped/reason]` compiles; carded-with-ref, carded-with-URL, dropped-with-reason valid; carded without `ref`, dropped without `reason`, blank `reason` and `recorded` invalid — scratch probe. **Gotcha:** without `properties: { ref: true }` inside `then`, strict mode throws `strictRequired` at compile time. Each missing field also yields a second error `must match "then" schema` — filter `keyword === 'if'` errors out in `describeError`'s caller.
+**Correction (the spec met the code):** step 1's "an unreadable file still becomes the neutral invalid check" let a secret through. On a real disk a value over 255 bytes throws `ENAMETOOLONG`, not `ENOENT`, so it took the unreadable path and was published as the path (review round 1, material). Added `missingOnNoSuchFile(read)` in `src/cli.ts`: ENOENT, ENOTDIR, ENAMETOOLONG, ELOOP and EINVAL mean "no such file" → missing → refused. The bin uses it instead of its ENOENT-only `readRecordFile`. A file that exists but can't be read (EACCES, EISDIR) is still the neutral invalid check, as the card says. Also, the `shows … relative to the repo root` tests (three cases) used a missing record, so they now use an invalid one, like test ~223.
 
 **Files and ordered work steps:**
-1. `schema/review-record.v1.json` (findings `items`, ~line 66–84): `status.enum` → `["fixed", "carded", "dropped"]`, description from BRIEF §2.1. Add `ref` and `reason` properties (string, `minLength: 1`, `pattern: "\\S"`, descriptions). Add the `allOf` if/then pair exactly as probed.
-2. `src/types.ts:6,20-24`: replace `FindingStatus` and `Finding` with a union on `status`: `{ …base; status: 'fixed' } | { …base; status: 'carded'; readonly ref: string } | { …base; status: 'dropped'; readonly reason: string }`, base = `severity`, `summary`.
-3. `src/core/validate-record.ts:26`: drop errors whose `keyword === 'if'` before `map(describeError)`, so each missing field reports once.
-4. `src/core/to-check-run.ts`:
-   - `Counts` (line 24) → `{ total, fixed, carded, dropped }`; `countBySeverity` counts each.
-   - `overviewTable` `counts` (line 75) → `2 (1 fixed, 1 carded, 0 dropped)`. `digest` stays `N material (k fixed)`.
-   - `validSummary` line 98: `unfixed` = material findings with status ≠ `fixed`; each row `- <summary> — carded: <ref>` or `— dropped: <reason>`, all through `cell()`.
-   - Detail table (line 100, 103): add a column, `| Severity | Status | Ref / reason | Summary |`; `—` for fixed.
-5. Fixtures and tests (tests first, seen red):
-   - `test/fixtures/brief-example.json` = BRIEF §2.1 example **verbatim** (now three findings). `test/fixtures/extra-fields.json:7`: `recorded` → `dropped` + `reason`.
-   - New `test/fixtures/invalid-carded-no-ref.json`, `invalid-dropped-no-reason.json`, `invalid-status-recorded.json`; `test/schema.test.ts` asserts each invalid with the field path in its error, and exactly one error for each missing field (step 3).
-   - `test/support/build-record.ts`, `test/to-check-run.test.ts:42,73-74,146`: update `recorded`; assert the new counts, the unfixed list showing `ref`/`reason`, and the new column.
-   - `test/never-fail.test.ts`: still green across the new statuses.
-6. `README.md:84` example → the BRIEF §2.1 example; `README.md:95` status rule → BRIEF §2.1's three bullets in README voice.
-7. `npm run build` → commit `dist/action/index.js` and `dist/cli/index.js` (both bundle the schema).
+1. `src/cli.ts` `publish` (line 138):
+   - After the flag checks and before building the client, read once. `try { raw = await deps.readFile(file) } catch (e) { readError = new Error(scrubPath(…)) }`.
+   - `raw === undefined` and no `readError` → `deps.err(`file not found: ${echo(shown)}`)` and return `FAILED`, with no `createClient` call.
+   - Otherwise pass `runReviewRecord` a reader that returns `raw`, or throws `readError`. The file is read once, and an unreadable file still becomes the neutral invalid check, as today.
+2. `src/cli.ts` `runCli` (after line 196): for each of `values.repo`, `values.sha` and `values.title`, if `looksLikeToken` → `usageError(deps, `--<flag> looks like a GitHub token — pass the token through GITHUB_TOKEN`)`. The value is never echoed.
+3. `src/cli.ts` `findRepoRoot`: `fs.home` becomes `string | undefined`; `undefined` → return `undefined`. Export `homeOrUndefined(get: () => string): string | undefined`, which runs `get` and returns `undefined` if it throws.
+4. `src/bin/cli.ts:29`: `home: homeOrUndefined(homedir)`, keeping the bin a one-liner.
+5. Tests first, seen red, in `test/cli.test.ts`:
+   - `publish missing.json …` → exit 1, `file not found: missing.json` in `err`, zero `createClient` calls.
+   - `publish 0123…(40 hex) …` and `publish 'Bearer ghp_<36>' …` → exit 1, nothing posted.
+   - `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`.
+   - `homeOrUndefined(() => { throw new Error('no home') })` → `undefined`.
+   - `findRepoRoot(abs, { exists: () => true, home: undefined })` → `undefined`.
+   - Rewrite tests 157 and ~223 as above.
+6. `README.md` CLI section (~line 188):
+   - Replace "Like the Action, it publishes a missing or invalid record as a `neutral` check, so it exits 0 then too." with: an invalid record is published as `neutral` (exit 0). A missing file is refused (exit 1, `file not found`, nothing posted), unlike the Action, because a value typed as `<file>` may be a secret.
+   - `USAGE_TEXT` line 32 ("as the Action does"): add "except that a missing file is refused".
+7. `npm run build`, then commit `dist/cli/index.js`. `dist/action` must stay byte-identical, since the core is untouched.
+- Not structural: the work stays inside the cli entry box.
 
 **Acceptance Criteria:**
-- [ ] `validateRecord(brief-example.json)` → `ok: true`; `carded` without `ref`, `dropped` without `reason`, blank `reason`, and `recorded` → `ok: false`, one error each naming the field (§5.1); tests seen red first.
-- [ ] `toCheckRun` on a record with one of each status → counts `(1 fixed, 1 carded, 1 dropped)`, unfixed material rows show `ref`/`reason`, detail table has the Ref / reason column.
-- [ ] `grep -rn "'recorded'\|\"recorded\"" src test schema README.md` finds nothing.
-- [ ] `npm run typecheck`, `npm test` green; `npm run build` twice leaves `dist/` clean.
+- [x] The owner's option recorded on this card. (a), 2026-11-25.
+- [x] `publish missing.json …` → exit 1, zero `createClient` calls. A 40-hex value and `Bearer ghp_<36>` as `<file>` → exit 1, nothing posted. Test seen red first.
+- [x] `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`. Test seen red first.
+- [x] `findRepoRoot` wiring survives a throwing `homedir()` → the file name is shown. Test seen red first.
+- [x] The README CLI section and `USAGE_TEXT` match.
 
-**References:** BRIEF §2.1, §2.2, §5.1 (revision note at the top of the brief); ARCHITECT.md → Contract stability; probe `scratchpad/probe.mts` (local, session-only).
-
----
+**References:** TASK-012 `Review:` line; BRIEF §2.3, §5.6 (owner's revision 2026-11-25); `src/cli.ts` `TOKEN_SHAPE`, `looksLikeToken`, `echo`, `publish`, `runCli`, `findRepoRoot`; `src/bin/cli.ts` `repoRootOf` wiring.
 
 ### TASK-006: Real run on a private test pull request
 **Status:** TODO  
@@ -148,7 +190,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A record file over a fixed size, or with too many schema errors, concludes `neutral` with a plain reason instead of running Node out of memory.  
-**Ready:** 2026-11-25 @ a747bcb — memory measured, error cap found already built (below)  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: memory measured, error cap found already built (below)  
 **Source:** TASK-001 review (card c — never-block risk, reproduced by the reviewer)  
 **Questions:** none  
 **Review:** —
@@ -186,16 +228,16 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-009: Schema strictness before v1 ships
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 2–4 hours  
 **Category:** Backend  
 **Depends On:** TASK-013  
 **Summary:** Decide and apply, before release, whether required text fields reject whitespace only, and make enum/const errors name the allowed values.  
-**Ready:** 2026-11-25 @ a747bcb — Ajv error params probed; rests on TASK-013 (`after TASK-013` below)  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Ajv error params probed; rests on TASK-013 (`after TASK-013` below)  
 **Source:** TASK-001 review (card d — owner decides; one-way door after release), TASK-005 review (fold)  
 **Questions:** none  
-**Review:** —
+**Review:** Claude Code `/code-review` skill (high) — 0 material / 5 advisory, 1 round. Structure gate: not structural.
 
 **Description:** In `schema/review-record.v1.json`, `reviewer.name`, `summary`, `question` and `pr.head_sha` accept whitespace-only strings (`minLength: 1`). After v1 ships the schema may only gain optional fields, so tightening is possible only now. Also: Ajv enum/const errors say "must be equal to one of the allowed values" without naming them (`src/core/validate-record.ts`). **Fold (TASK-005 review):** the `head_sha` description in the schema does not state the 7-character stale-match rule the code uses.
 
@@ -204,9 +246,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Technical Constraints:** schema change stays v1-compatible only if done before release.
 
 **Acceptance Criteria:**
-- [ ] Owner's decision recorded on this card.
-- [ ] Schema, types and fixtures updated; tests for each tightened field seen red first.
-- [ ] Enum/const errors list the allowed values; `head_sha` description states the stale rule.
+- [x] Owner's decision recorded on this card.
+- [x] Schema, types and fixtures updated; tests for each tightened field seen red first. (Types unchanged: the four fields stay `string`. No fixture needed a change: none has a blank field; the new tests build records with `buildRecord`. 8 new tests seen red before the schema and validator edits.)
+- [x] Enum/const errors list the allowed values; `head_sha` description states the stale rule.
 
 **References:** TASK-001, TASK-005 `Review:` lines; ARCHITECT.md → Contract stability.
 
@@ -231,6 +273,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 4. `npm run build`, then commit both `dist/` bundles (both embed the schema).
 - Not structural: the work stays inside the core box.
 
+**Ready re-check (BUILD, 2026-11-25, batch TASK-015, earlier members only):** `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-014` on the six files named stale. The `after TASK-013` premise holds: the four `minLength: 1` sites are unchanged (`head_sha`, `reviewer.name`, `findings[].summary`, `questions[].question`), and `describeError` now sits behind the `if`-error filter, as the card expected. One correction from TASK-013's report: `pattern` *beside* `minLength: 1` gives `""` two errors per field; TASK-013 dropped `minLength` on `ref`/`reason` for that reason, so this card does the same (`"\\S"` already rejects `""`, so what is accepted is unchanged; only the error count is). TASK-014 touched only the README CLI section and `dist/cli`, nothing this card edits. Folds from TASK-013's review taken here: every `\S` error (including `ref`/`reason`) reads `must not be blank`; README says `ref`/`reason` are non-blank and ignored on any other status.
+
 ---
 
 ### TASK-010: Neutralise HTML in record text on the check page
@@ -240,7 +284,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** Text from the record (findings, summary) shows as written on the check page, never as live HTML that can hide part of the summary.  
-**Ready:** 2026-11-25 @ a747bcb — every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
 **Source:** TASK-002 review (card d — owner decides how)  
 **Questions:** none  
 **Review:** —
@@ -284,7 +328,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Integration  
 **Depends On:** None  
 **Summary:** The "cannot write the check" warning mentions forks only when the token is read-only or the PR comes from a fork, not on a server error, bad `sha` or empty token.  
-**Ready:** 2026-11-25 @ a747bcb — Octokit error status probed through `runReviewRecord` (below)  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Octokit error status probed through `runReviewRecord` (below)  
 **Source:** TASK-003 review (card d — owner decides)  
 **Questions:** none  
 **Review:** —
@@ -331,6 +375,54 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-013: Finding status says what happened — `fixed | carded | dropped`
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** Critical  
+**Duration:** 0.5–1 day  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** A finding's `status` is `fixed`, `carded` (with the `ref` that will fix it) or `dropped` (with the `reason`), replacing `recorded`, in the schema, types, check output, tests and README, before v1 is tagged.  
+**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a0e8ac9: schema technique probed (below); file sites read at HEAD  
+**Source:** BRIEF §2.1, §2.2, §5.1 (owner's revision 2026-11-25)  
+**Questions:** none  
+**Review:** Claude Code `/code-review` skill (high) — 1 material / 6 advisory, 2 rounds. Round 1: the top-level `ref`/`reason` type checks invalidated a `fixed` finding carrying `ref: null` (material, fixed); blank value gave two errors, README title said `1 advisory`, blank test did not count errors (advisory, fixed). Round 2 (fix diff): `must match pattern "\S"` is unreadable → *fold* onto TASK-009 (its step 2 already maps every `\S` pattern error to `must not be blank`); README does not say `ref`/`reason` are non-blank and ignored elsewhere → *fold* onto TASK-009 (same rule, README pass); a zero-width-space `ref` passes `\S` → *drop* (hypothetical, no real record has it). Structure gate: not structural (work inside the core box).
+**Checks at approve:** approved 2026-11-25 at the batch review stop; no user check beyond the suite (181 green)  
+
+**Build notes (BUILD, 2026-11-25):** `Ready:` read `ready` in the listing; first member of batch TASK-015, so nothing earlier to re-check. **Spec corrected by the review:** `ref`/`reason` constraints live in the `then` branches (`{ type: string, pattern: "\\S" }`), and the top-level `properties` carry descriptions only — at the top level they also applied to `fixed`, breaking the card's own "allowed and ignored" rule for `ref: null`. `minLength: 1` dropped: `\S` already rejects `""`, and both together report two errors for one blank field. The grep criterion's one hit is `test/fixtures/invalid-status-recorded.json`, which step 5 requires.
+
+**Description:** `recorded` says only that a finding was left. The owner's revision makes every unfixed finding say where it went: `carded` + `ref` (a card id or issue URL), or `dropped` + `reason`. This mirrors the workflow's own verdicts (a *fold* is `carded` with the card it was folded into). It edits v1 in place, which Contract stability allows only because v1 has not been tagged; after tagging it would be a v2. `recorded` becomes invalid, with no compatibility alias: there are no published records to protect.
+
+**Technical Constraints:** high tier (public schema contract, ARCHITECT → high-risk surfaces). Critical Rules 2 (`Finding` stays an input type), 6, 7 (no `any`; the union below makes a carded finding without `ref` unrepresentable), immutability. `ref` and `reason` are any non-blank string (`minLength: 1`, `pattern: "\\S"`, the owner's TASK-009 rule applied to the new fields now); no URL or id pattern, since keys differ per tracker. `ref`/`reason` on another status are allowed and ignored (unknown-field rule).
+- checked 2026-11-25: Ajv2020 `strict` + `allErrors` with `allOf: [{ if: {properties:{status:{const:'carded'}}, required:['status']}, then: { required: ['ref'], properties: { ref: true } } }, …dropped/reason]` compiles; carded-with-ref, carded-with-URL, dropped-with-reason valid; carded without `ref`, dropped without `reason`, blank `reason` and `recorded` invalid — scratch probe. **Gotcha:** without `properties: { ref: true }` inside `then`, strict mode throws `strictRequired` at compile time. Each missing field also yields a second error `must match "then" schema` — filter `keyword === 'if'` errors out in `describeError`'s caller.
+
+**Files and ordered work steps:**
+1. `schema/review-record.v1.json` (findings `items`, ~line 66–84): `status.enum` → `["fixed", "carded", "dropped"]`, description from BRIEF §2.1. Add `ref` and `reason` properties (string, `minLength: 1`, `pattern: "\\S"`, descriptions). Add the `allOf` if/then pair exactly as probed.
+2. `src/types.ts:6,20-24`: replace `FindingStatus` and `Finding` with a union on `status`: `{ …base; status: 'fixed' } | { …base; status: 'carded'; readonly ref: string } | { …base; status: 'dropped'; readonly reason: string }`, base = `severity`, `summary`.
+3. `src/core/validate-record.ts:26`: drop errors whose `keyword === 'if'` before `map(describeError)`, so each missing field reports once.
+4. `src/core/to-check-run.ts`:
+   - `Counts` (line 24) → `{ total, fixed, carded, dropped }`; `countBySeverity` counts each.
+   - `overviewTable` `counts` (line 75) → `2 (1 fixed, 1 carded, 0 dropped)`. `digest` stays `N material (k fixed)`.
+   - `validSummary` line 98: `unfixed` = material findings with status ≠ `fixed`; each row `- <summary> — carded: <ref>` or `— dropped: <reason>`, all through `cell()`.
+   - Detail table (line 100, 103): add a column, `| Severity | Status | Ref / reason | Summary |`; `—` for fixed.
+5. Fixtures and tests (tests first, seen red):
+   - `test/fixtures/brief-example.json` = BRIEF §2.1 example **verbatim** (now three findings). `test/fixtures/extra-fields.json:7`: `recorded` → `dropped` + `reason`.
+   - New `test/fixtures/invalid-carded-no-ref.json`, `invalid-dropped-no-reason.json`, `invalid-status-recorded.json`; `test/schema.test.ts` asserts each invalid with the field path in its error, and exactly one error for each missing field (step 3).
+   - `test/support/build-record.ts`, `test/to-check-run.test.ts:42,73-74,146`: update `recorded`; assert the new counts, the unfixed list showing `ref`/`reason`, and the new column.
+   - `test/never-fail.test.ts`: still green across the new statuses.
+6. `README.md:84` example → the BRIEF §2.1 example; `README.md:95` status rule → BRIEF §2.1's three bullets in README voice.
+7. `npm run build` → commit `dist/action/index.js` and `dist/cli/index.js` (both bundle the schema).
+
+**Acceptance Criteria:**
+- [x] `validateRecord(brief-example.json)` → `ok: true`; `carded` without `ref`, `dropped` without `reason`, blank `reason`, and `recorded` → `ok: false`, one error each naming the field (§5.1); tests seen red first.
+- [x] `toCheckRun` on a record with one of each status → counts `(1 fixed, 1 carded, 1 dropped)`, unfixed material rows show `ref`/`reason`, detail table has the Ref / reason column.
+- [x] `grep -rn "'recorded'\|\"recorded\"" src test schema README.md` finds nothing but the `invalid-status-recorded.json` fixture (by design).
+- [x] `npm run typecheck`, `npm test` green (154); `npm run build` twice leaves `dist/` byte-identical.
+
+**References:** BRIEF §2.1, §2.2, §5.1 (revision note at the top of the brief); ARCHITECT.md → Contract stability; probe `scratchpad/probe.mts` (local, session-only).
+
+---
 
 ### TASK-012: CLI publish: no local path or secret in the public check
 **Status:** COMPLETED  

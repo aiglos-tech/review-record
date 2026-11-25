@@ -81,7 +81,8 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
   "rounds": 2,
   "findings": [
     { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
-    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "recorded" }
+    { "severity": "advisory", "summary": "Retry helper has no timeout", "status": "carded", "ref": "VOVO-131" },
+    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "dropped", "reason": "Naming only, no behaviour change." }
   ],
   "questions": [
     { "asked_by": "peter", "question": "Why a new table instead of a column?", "answer": "History per change is needed for audits.", "answered": true }
@@ -92,7 +93,10 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 
 - `reviewer.kind`: `human` or `ai`. `reviewer.tier` is free text; `high`, `medium` or `low` is recommended.
 - `severity`: `material` (correctness, security, money, data integrity, a contract) or `advisory` (style, naming, minor).
-- `status`: `fixed` or `recorded`. A recorded material finding is allowed, and the check lists it.
+- `status`: what happened to the finding — `fixed`, `carded` or `dropped`. Not fixing is allowed, but the finding must say where it went:
+  - `carded` requires `ref`: the card id or issue URL that will fix it, such as `VOVO-131` or `https://github.com/o/r/issues/7`.
+  - `dropped` requires `reason`: why it will not be fixed.
+  - A material finding that is carded or dropped is allowed, and the check lists it with its `ref` or `reason`.
 - `task_ref` is optional. Without it, the check takes a key such as `VOVO-123` from the pull request title, when it can see the title.
 - `head_sha` is the commit that was reviewed: the full SHA, or a prefix of at least 7 characters. A shorter prefix still validates, but the review is always shown as stale.
 - Unknown extra fields are allowed and ignored.
@@ -103,7 +107,7 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 |---|---|---|
 | Missing | `neutral` | "No review recorded" |
 | Invalid | `neutral` | "Review record is invalid", with the schema errors listed |
-| Valid | `success` | A title such as `2 rounds · 1 material (1 fixed) · 1 advisory · 1/1 questions answered`, the table, any material findings not fixed, and every finding |
+| Valid | `success` | A title such as `2 rounds · 1 material (1 fixed) · 2 advisory · 1/1 questions answered`, the table, any material findings not fixed with their `ref` or `reason`, and every finding |
 
 For a valid record, the check's details carry the record itself in a fenced `json` block, unchanged, so other tools can read it back. A very large record is not embedded; the details then say where to read the file.
 

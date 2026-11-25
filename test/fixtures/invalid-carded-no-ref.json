@@ -1,0 +1,12 @@
+{
+  "schema": "review-record/v1",
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc1234" },
+  "reviewer": { "name": "Reviewer", "kind": "human" },
+  "rounds": 1,
+  "findings": [
+    { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
+    { "severity": "advisory", "summary": "Retry helper has no timeout", "status": "carded" }
+  ],
+  "questions": [],
+  "recorded_at": "2026-10-22T10:00:00Z"
+}

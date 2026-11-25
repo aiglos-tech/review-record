@@ -52,7 +52,7 @@ describe('loadRecord', () => {
     if (result.kind !== 'valid') return;
     expect(result.raw).toBe(text);
     expect(result.record.pr.head_sha).toBe('abc123…');
-    expect(result.record.findings).toHaveLength(2);
+    expect(result.record.findings).toHaveLength(3);
   });
 
   it('accepts a leading UTF-8 byte-order mark and keeps raw as read', async () => {

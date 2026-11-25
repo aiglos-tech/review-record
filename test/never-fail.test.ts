@@ -22,6 +22,12 @@ const OUTCOMES: ReadonlyArray<readonly [string, FakeOptions]> = [
   ['valid', { file: JSON.stringify(buildRecord({ pr: { repo: 'owner/name', number: 1, head_sha: HEAD } })) }],
   ['valid but stale', { file: JSON.stringify(buildRecord()) }],
   ['valid, other repository', { file: JSON.stringify(buildRecord({ pr: { repo: 'x/y', number: 1, head_sha: HEAD } })) }],
+  ['valid, every finding status', { file: JSON.stringify(buildRecord({ findings: [
+    { severity: 'material', summary: 'a', status: 'fixed' },
+    { severity: 'material', summary: 'b', status: 'carded', ref: 'X-1' },
+    { severity: 'material', summary: 'c', status: 'dropped', reason: 'r' },
+  ] })) }],
+  ['carded without a ref', { file: JSON.stringify(buildRecord({ findings: [{ severity: 'material', summary: 'b', status: 'carded' }] })) }],
   ['missing', { file: undefined }],
   ['invalid against the schema', { file: JSON.stringify(buildRecord({ rounds: 0 })) }],
   ['not JSON', { file: '{ nope' }],
@@ -57,7 +63,7 @@ describe('never fail', () => {
   });
 
   it('a check is published for every outcome where GitHub could be reached', async () => {
-    for (const [name, options] of OUTCOMES.slice(0, 8)) {
+    for (const [name, options] of OUTCOMES.slice(0, 10)) {
       const fake = fakeAction({ inputs: { token: 'tok' }, ...options });
       await runAction(fake.deps);
       expect(fake.published, name).toHaveLength(1);

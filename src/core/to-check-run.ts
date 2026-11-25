@@ -21,12 +21,25 @@ function plural(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-type Counts = { readonly total: number; readonly fixed: number; readonly recorded: number };
+type Counts = { readonly total: number; readonly fixed: number; readonly carded: number; readonly dropped: number };
 
 function countBySeverity(findings: ReadonlyArray<Finding>, severity: Finding['severity']): Counts {
   const matching = findings.filter((f) => f.severity === severity);
-  const fixed = matching.filter((f) => f.status === 'fixed').length;
-  return { total: matching.length, fixed, recorded: matching.length - fixed };
+  const count = (status: Finding['status']): number => matching.filter((f) => f.status === status).length;
+  return { total: matching.length, fixed: count('fixed'), carded: count('carded'), dropped: count('dropped') };
+}
+
+// Where an unfixed finding went: the card that will fix it, or why it will not
+// be fixed. Raw text; every caller passes it through cell().
+function destinationOf(finding: Finding): string | undefined {
+  switch (finding.status) {
+    case 'fixed':
+      return undefined;
+    case 'carded':
+      return finding.ref;
+    case 'dropped':
+      return finding.reason;
+  }
 }
 
 function isStale(recordSha: string, headSha: string): boolean {
@@ -72,7 +85,7 @@ function overviewTable(record: ReviewRecord, target: PublishTarget): ReadonlyArr
   const advisory = countBySeverity(record.findings, 'advisory');
   const answered = record.questions.filter((q) => q.answered).length;
   const tier = reviewer.tier === undefined ? '' : `, tier ${cell(reviewer.tier)}`;
-  const counts = (c: Counts): string => `${c.total} (${c.fixed} fixed, ${c.recorded} recorded)`;
+  const counts = (c: Counts): string => `${c.total} (${c.fixed} fixed, ${c.carded} carded, ${c.dropped} dropped)`;
   return [
     '| Field | Value |',
     '|---|---|',
@@ -95,11 +108,14 @@ function join(blocks: ReadonlyArray<ReadonlyArray<string>>): string {
 // lines included, still fits.
 function validSummary(record: ReviewRecord, target: PublishTarget): string {
   const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
-  const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status === 'recorded');
-  const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)}`);
-  const detailRows = record.findings.map((f) => `| ${f.severity} | ${f.status} | ${cell(f.summary)} |`);
+  const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
+  const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
+  const detailRows = record.findings.map((f) => {
+    const destination = destinationOf(f);
+    return `| ${f.severity} | ${f.status} | ${destination === undefined ? '—' : cell(destination)} | ${cell(f.summary)} |`;
+  });
   const unfixedHead = ['**Material findings not fixed**'];
-  const detailHead = ['| Severity | Status | Summary |', '|---|---|---|'];
+  const detailHead = ['| Severity | Status | Ref / reason | Summary |', '|---|---|---|---|'];
 
   const build = (u: number, d: number, truncated: boolean): string => join([
     ...fixedPart,

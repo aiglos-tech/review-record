@@ -3,7 +3,6 @@
 
 export type ReviewerKind = 'human' | 'ai';
 export type Severity = 'material' | 'advisory';
-export type FindingStatus = 'fixed' | 'recorded';
 
 export type PullRequestRef = {
   readonly repo: string;
@@ -17,11 +16,19 @@ export type Reviewer = {
   readonly tier?: string;
 };
 
-export type Finding = {
+type FindingBase = {
   readonly severity: Severity;
   readonly summary: string;
-  readonly status: FindingStatus;
 };
+
+// A finding not fixed must say where it went (BRIEF §2.1), so the union makes a
+// carded finding without a ref, or a dropped one without a reason, unrepresentable.
+export type Finding =
+  | (FindingBase & { readonly status: 'fixed' })
+  | (FindingBase & { readonly status: 'carded'; readonly ref: string })
+  | (FindingBase & { readonly status: 'dropped'; readonly reason: string });
+
+export type FindingStatus = Finding['status'];
 
 export type Question = {
   readonly asked_by?: string;

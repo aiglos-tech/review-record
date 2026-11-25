@@ -19,9 +19,17 @@ function describeError(error: ErrorObject): string {
   return `${error.instancePath || '(root)'} ${error.message ?? 'is invalid'}`;
 }
 
+// A failed if/then also reports `must match "then" schema` on the finding,
+// beside the real error naming the missing field. It adds nothing a reader can
+// act on, so each missing ref or reason is reported once.
+function isConditionalWrapper(error: ErrorObject): boolean {
+  return error.keyword === 'if';
+}
+
 export function validateRecord(data: unknown): ValidationResult {
   if (check(data)) {
     return { ok: true, record: data };
   }
-  return { ok: false, errors: (check.errors ?? []).map(describeError) };
+  const errors = (check.errors ?? []).filter((e) => !isConditionalWrapper(e));
+  return { ok: false, errors: errors.map(describeError) };
 }

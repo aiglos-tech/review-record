@@ -33,6 +33,9 @@ describe('schema/review-record.v1.json', () => {
     ['invalid-rounds-zero.json', '/rounds'],
     ['invalid-missing-pr.json', "'pr'"],
     ['invalid-schema-const.json', '/schema'],
+    ['invalid-carded-no-ref.json', "'ref'"],
+    ['invalid-dropped-no-reason.json', "'reason'"],
+    ['invalid-status-recorded.json', '/findings/1/status'],
   ])('rejects %s, naming %s', (name, path) => {
     const result = validateRecord(fixture(name));
     expect(result.ok).toBe(false);
@@ -80,6 +83,52 @@ describe('schema/review-record.v1.json', () => {
     ['empty head_sha', { repo: 'o/r', number: 1, head_sha: '' }],
   ])('rejects a pr with %s', (_label, pr) => {
     expect(validateRecord(buildRecord({ pr })).ok).toBe(false);
+  });
+
+  it.each([
+    ['invalid-carded-no-ref.json', "/findings/1 must have required property 'ref'"],
+    ['invalid-dropped-no-reason.json', "/findings/1 must have required property 'reason'"],
+  ])('rejects %s with exactly one error naming the field (§5.1)', (name, error) => {
+    expect(validateRecord(fixture(name))).toEqual({ ok: false, errors: [error] });
+  });
+
+  it('rejects the old status recorded, naming the field (§5.1)', () => {
+    const result = validateRecord(fixture('invalid-status-recorded.json'));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]).toContain('/findings/1/status');
+  });
+
+  it.each([
+    ['carded', 'ref', ''],
+    ['carded', 'ref', '   '],
+    ['dropped', 'reason', ''],
+    ['dropped', 'reason', ' \t\n'],
+  ])('rejects a %s finding whose %s is %j', (status, field, value) => {
+    const finding = { severity: 'advisory', summary: 's', status, [field]: value };
+    const result = validateRecord(buildRecord({ findings: [finding] }));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toHaveLength(1);
+    expect(result.errors[0]?.startsWith(`/findings/0/${field} `)).toBe(true);
+  });
+
+  it.each([
+    ['carded with a card id', { status: 'carded', ref: 'VOVO-131' }],
+    ['carded with an issue URL', { status: 'carded', ref: 'https://github.com/o/r/issues/7' }],
+    ['dropped with a reason', { status: 'dropped', reason: 'Not reachable.' }],
+    ['fixed with a stray ref and reason', { status: 'fixed', ref: 'X-1', reason: 'ignored' }],
+    ['material and carded', { severity: 'material', status: 'carded', ref: 'X-2' }],
+    // The unknown-field rule: ref and reason mean nothing on another status, so
+    // a serializer that writes every key as null or blank must not invalidate it.
+    ['fixed with a null ref and a numeric reason', { status: 'fixed', ref: null, reason: 42 }],
+    ['fixed with a blank ref', { status: 'fixed', ref: '' }],
+    ['dropped with a null ref', { status: 'dropped', reason: 'r', ref: null }],
+    ['carded with a blank reason', { status: 'carded', ref: 'X-3', reason: '  ' }],
+  ])('accepts a finding %s', (_label, fields) => {
+    const finding = { severity: 'advisory', summary: 's', ...fields };
+    expect(validateRecord(buildRecord({ findings: [finding] })).ok).toBe(true);
   });
 
   it('accepts empty findings and questions', () => {

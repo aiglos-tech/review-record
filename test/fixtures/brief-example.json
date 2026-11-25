@@ -6,7 +6,8 @@
   "rounds": 2,
   "findings": [
     { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
-    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "recorded" }
+    { "severity": "advisory", "summary": "Retry helper has no timeout", "status": "carded", "ref": "VOVO-131" },
+    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "dropped", "reason": "Naming only, no behaviour change." }
   ],
   "questions": [
     { "asked_by": "peter", "question": "Why a new table instead of a column?", "answer": "History per change is needed for audits.", "answered": true }

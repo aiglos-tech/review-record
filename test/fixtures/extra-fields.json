@@ -4,7 +4,7 @@
   "reviewer": { "name": "Someone", "kind": "human", "email_hint": "x" },
   "rounds": 1,
   "findings": [
-    { "severity": "advisory", "summary": "Naming", "status": "recorded", "file": "src/a.ts", "line": 3 }
+    { "severity": "advisory", "summary": "Naming", "status": "dropped", "reason": "Naming only.", "file": "src/a.ts", "line": 3 }
   ],
   "questions": [
     { "question": "Why?", "answered": false, "thread_url": "https://example.invalid/t/1" }

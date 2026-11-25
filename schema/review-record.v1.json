@@ -78,10 +78,26 @@
             "minLength": 1
           },
           "status": {
-            "description": "fixed, or recorded (left as is). A recorded material finding is allowed, but visible.",
-            "enum": ["fixed", "recorded"]
+            "description": "What happened to the finding: fixed, carded or dropped. Not fixing is allowed, but the finding must say where it went: carded requires ref, dropped requires reason. A material finding that is carded or dropped is allowed, but visible, with its ref or reason.",
+            "enum": ["fixed", "carded", "dropped"]
+          },
+          "ref": {
+            "description": "Required when status is carded: a non-blank string, the card id or issue URL that will fix the finding, e.g. VOVO-131 or https://github.com/o/r/issues/7. Ignored on any other status, whatever its value."
+          },
+          "reason": {
+            "description": "Required when status is dropped: a non-blank string, why the finding will not be fixed. Ignored on any other status, whatever its value."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "status": { "const": "carded" } }, "required": ["status"] },
+            "then": { "required": ["ref"], "properties": { "ref": { "type": "string", "pattern": "\\S" } } }
+          },
+          {
+            "if": { "properties": { "status": { "const": "dropped" } }, "required": ["status"] },
+            "then": { "required": ["reason"], "properties": { "reason": { "type": "string", "pattern": "\\S" } } }
+          }
+        ]
       }
     },
     "questions": {
