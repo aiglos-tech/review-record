@@ -5,6 +5,7 @@
 > **Revised by the owner 2026-11-25, before v1 is tagged:** finding `status` is `fixed | carded | dropped` (was `fixed | recorded`); `carded` requires `ref`, `dropped` requires `reason` (§2.1, §2.2, §5.1). Built by TASK-013.
 > **Revised by the owner 2026-11-25:** the CLI's `publish` refuses a missing file instead of posting the neutral "no record" check (§2.3, §5.6). Built by TASK-014.
 > **Revised by the owner 2026-11-25, before v1 is tagged:** `head_sha` is hexadecimal only, and the §2.1 example's `head_sha` is a real 40-character SHA (was `abc123…`, which a hex rule would reject, breaking §5.1). Built by TASK-017.
+> **Revised 2026-11-25, before v1 is tagged (master TASK-284, answering review-record-20261125-01):** the schema's `$id` is a fetchable URL and records may name it in `"$schema"` (§2.1); the package is published to npm (§2.3); the README carries agent instructions (§2.4); new out-of-scope items (§4); criteria 10–12 (§5). Owner decision the same day: a head whose only change since `head_sha` is the record file is not stale (§2.1, §2.2). Built by TASK-020 to TASK-023.
 
 ---
 
@@ -33,7 +34,7 @@ It is the **free half** of a two-part product:
 
 ### 2.1 The record format, version 1 — the core
 
-One JSON file, `review-record.json`, written by the reviewer. Publish a JSON Schema for it (`schema/review-record.v1.json`) and treat the schema as the contract: review-gate will depend on it.
+One JSON file, `review-record.json`, written by the reviewer. Publish a JSON Schema for it (`schema/review-record.v1.json`) and treat the schema as the contract: review-gate will depend on it. The schema's `$id` is `https://raw.githubusercontent.com/aiglos-tech/review-record/main/schema/review-record.v1.json`, where the file is served once the repo is public. The file name carries the major version, so the URL holds for all of v1; a v2 schema is a new file.
 
 ```json
 {
@@ -63,7 +64,8 @@ Field rules:
   - `dropped` requires `reason`: why it will not be fixed.
   - A material finding that is carded or dropped is allowed, but visible, with its `ref` or `reason`.
 - `task_ref`: optional; the issue key or item id the PR is for. If absent, read it from the PR title.
-- `head_sha`: the commit reviewed, as hexadecimal characters (the full SHA, or a prefix). If it doesn't match the PR's current head, show that clearly (the review is stale). A branch name such as `main` is invalid.
+- `head_sha`: the commit reviewed, as hexadecimal characters (the full SHA, or a prefix). If it doesn't match the PR's current head, show that clearly (the review is stale), unless the only file changed between it and the head is the record file itself: committing the record is not a change the review missed. A branch name such as `main` is invalid.
+- `$schema`: optional; the schema's URL above. Agents and editors use it to validate while writing.
 - Unknown extra fields: allowed, and ignored.
 
 ### 2.2 The GitHub Action
@@ -80,7 +82,7 @@ Behaviour:
 1. Read the file. If it's missing, publish a `neutral` check saying "No review recorded". Don't fail.
 2. Validate it against the schema. If it's invalid, publish a `neutral` check listing the errors. Don't fail.
 3. If valid, publish a **check run** named `review-record`:
-   - **`output.summary`**: a readable markdown table: reviewer and tier, rounds, findings by severity with fixed/carded/dropped counts, each unfixed material finding with its `ref` or `reason`, questions answered out of total, stale-review warning if `head_sha` differs.
+   - **`output.summary`**: a readable markdown table: reviewer and tier, rounds, findings by severity with fixed/carded/dropped counts, each unfixed material finding with its `ref` or `reason`, questions answered out of total, stale-review warning if `head_sha` differs (not when the only change since it is the record file; that is read from GitHub with `contents: read`, and if the read fails the warning is shown).
    - **`output.text`**: the full record as a fenced `json` block, unchanged.
    - Conclusion `success` when valid, otherwise `neutral`. **Never `failure`.**
 4. Needs only `checks: write` and `contents: read`.
@@ -92,6 +94,12 @@ For teams not using Actions, or for reviewers that run elsewhere:
 - `review-record publish <file> --repo owner/name --sha <sha>`: posts the same check with a token.
 
 Same code as the Action, two entry points. One difference: `publish` refuses a missing file (exits 1 and posts nothing), because a value typed as `<file>` may be a secret, and the "no record" check would publish it.
+
+The package is published to npm as `review-record` at v1 (not `private`), with `schema/` and the CLI in it, so `npx review-record validate <file>` works without a clone.
+
+### 2.4 Agent instructions
+
+Most records will be written by an AI agent, and an agent outside the AI Dev Workflow has no way to know the file exists. The README carries a block that teams paste into `CLAUDE.md`, `AGENTS.md` or their Cursor rules. It says: after every code review of a pull request, write `review-record.json` at the repo root to the schema at that URL (with `"$schema"` set to it), with `head_sha` the commit reviewed; record every finding with its severity and what happened to it (`fixed`, `carded` with `ref`, or `dropped` with `reason`) and every question with its answer; then run `npx review-record validate review-record.json` and fix the file until it prints `valid`; then commit the file on its own, as the last commit on the pull request. It is plain text the reader can check, and it adds nothing a team's agent cannot see.
 
 ## 3. Constraints
 
@@ -109,6 +117,7 @@ Same code as the Action, two entry points. One difference: `publish` refuses a m
 - The Jira and monday.com apps (review-gate, separate repo, later).
 - Importers that convert other reviewers' output (Claude Code Review, CodeRabbit) into this format. These come later as their own cards; design the schema so they're possible.
 - A hosted GitHub App.
+- A `schema` or `init` command, importers, and packaging for agent hosts (a skill, plugin or MCP server). Later, as their own cards.
 
 ## 5. Acceptance criteria (the release check uses exactly these)
 
@@ -121,6 +130,9 @@ Same code as the Action, two entry points. One difference: `publish` refuses a m
 7. Tests are seen **failing before** the code that makes them pass. Each test that guards a fix is shown red first.
 8. The README explains the two halves, the never-block rule, setup in five lines of YAML, the fork caveat, and the trust statement. It also mentions it's built with the AI Dev Workflow (one line, with a link).
 9. A **real run** on a private test pull request in one of the owner's repos (vovo-spaces or agada-tech-platform), with screenshots or the check's URL recorded.
+10. The schema's `$id` is the URL in §2.1, and the §2.1 example with `"$schema"` set to that URL validates.
+11. The README has the §2.4 agent-instruction block, naming the URL and the `npx` command.
+12. `package.json` is not `private`, and `npm pack --dry-run` lists `schema/review-record.v1.json` and the CLI.
 
 ## 6. How this repo works
 
