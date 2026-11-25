@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CHECK_NAME, OUTPUT_LIMIT } from '../src/core/constants.js';
 import { loadRecord } from '../src/core/load-record.js';
 import { toCheckRun } from '../src/core/to-check-run.js';
-import type { CheckRunOutput, LoadResult, PublishTarget } from '../src/types.js';
+import type { CheckRunOutput, LoadResult, PublishTarget, ReviewRecord } from '../src/types.js';
 import { buildRecord, type RecordShape } from './support/build-record.js';
 
 const PATH = 'review-record.json';
@@ -24,6 +24,12 @@ async function loadShape(shape: RecordShape): Promise<LoadResult> {
   return load(JSON.stringify(shape, null, 2));
 }
 
+// Skips the loader, whose size cap would refuse these: the mapper must still
+// keep its output within GitHub's limit for any valid result it is handed.
+function validResult(shape: RecordShape): LoadResult {
+  return { kind: 'valid', path: PATH, record: shape as unknown as ReviewRecord, raw: JSON.stringify(shape, null, 2) };
+}
+
 function withSha(sha: string, extra: RecordShape = {}): RecordShape {
   return buildRecord({ pr: { repo: 'owner/name', number: 42, head_sha: sha }, ...extra });
 }
@@ -36,7 +42,8 @@ function fencedJson(text: string | undefined): string {
 }
 
 function hugeRecord(): RecordShape {
-  const findings = Array.from({ length: 3_000 }, (_, i) => ({
+  // Under the loader's size cap, yet too large to embed and to fit the table.
+  const findings = Array.from({ length: 1_000 }, (_, i) => ({
     severity: i % 2 === 0 ? 'material' : 'advisory',
     summary: `Finding number ${i} with enough words to take up some room in the table`,
     ...(i % 3 === 0 ? { status: 'carded', ref: `VOVO-${i}` } : { status: 'fixed' }),
@@ -200,7 +207,7 @@ describe('toCheckRun', () => {
 
   it('returns the too-large note, not a throw, for a multi-megabyte record full of backtick runs', async () => {
     const findings = Array.from({ length: 70_000 }, () => ({ severity: 'advisory', summary: '`a` `b` `c`', status: 'fixed' }));
-    const run = toCheckRun(await loadShape(withSha(HEAD, { findings })), TARGET);
+    const run = toCheckRun(validResult(withSha(HEAD, { findings })), TARGET);
     expect(run.conclusion).toBe('success');
     expect(run.output.text).toMatch(/too large to embed/);
   });
@@ -212,13 +219,28 @@ describe('toCheckRun', () => {
     const run = toCheckRun(result, TARGET);
     expect(run.output.summary.length).toBeLessThanOrEqual(OUTPUT_LIMIT);
     expect(run.output.text?.length ?? 0).toBeLessThanOrEqual(OUTPUT_LIMIT);
-    expect(run.output.summary).toContain("Table truncated — the full record is in the check's details.");
+    // The record is not in the details, so the note must not send the reader there.
+    expect(run.output.summary).toContain(`Table truncated — the record is too large to embed; read ${PATH} at ${HEAD}.`);
+    expect(run.output.summary).not.toContain("the full record is in the check's details");
     expect(run.output.summary.trimEnd().endsWith('Attested by this repository, not proven.')).toBe(true);
     expect(run.output.text).toBe(`Record is ${result.raw.length} characters, too large to embed. Read ${PATH} at ${HEAD}.`);
   });
 
+  it('says the full record is in the details when the table is truncated but the record is embedded', async () => {
+    // Unfixed material findings appear twice in the summary (the list and the
+    // table) but once in the file, so the table can overflow while the record fits.
+    const findings = Array.from({ length: 40 }, (_, i) => ({
+      severity: 'material', summary: `${i} ${'w'.repeat(900)}`, status: 'carded', ref: `VOVO-${i}`,
+    }));
+    const result = await load(JSON.stringify(withSha(HEAD, { findings })));
+    if (result.kind !== 'valid') throw new Error('record should be valid');
+    const run = toCheckRun(result, TARGET);
+    expect(run.output.summary).toContain("Table truncated — the full record is in the check's details.");
+    expect(JSON.parse(fencedJson(run.output.text))).toEqual(JSON.parse(result.raw));
+  });
+
   it('keeps the summary within the limit when a single field is huge', async () => {
-    const run = toCheckRun(await loadShape(withSha(HEAD, { reviewer: { name: 'x'.repeat(200_000), kind: 'ai' }, task_ref: 'y'.repeat(200_000) })), TARGET);
+    const run = toCheckRun(validResult(withSha(HEAD, { reviewer: { name: 'x'.repeat(200_000), kind: 'ai' }, task_ref: 'y'.repeat(200_000) })), TARGET);
     expect(run.output.summary.length).toBeLessThanOrEqual(OUTPUT_LIMIT);
   });
 

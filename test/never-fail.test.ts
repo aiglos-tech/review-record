@@ -32,6 +32,7 @@ const OUTCOMES: ReadonlyArray<readonly [string, FakeOptions]> = [
   ['invalid against the schema', { file: JSON.stringify(buildRecord({ rounds: 0 })) }],
   ['not JSON', { file: '{ nope' }],
   ['empty file', { file: '' }],
+  ['over the size limit', { file: JSON.stringify(buildRecord({ pad: 'x'.repeat(300_000) })) }],
   ['reader rejects', { readFile: async () => { throw new Error('EACCES'); } }],
   ['client rejects', { file: JSON.stringify(buildRecord()), client: throwingClient }],
   ['client cannot be built', { file: JSON.stringify(buildRecord()), createClientThrows: true }],
@@ -63,7 +64,7 @@ describe('never fail', () => {
   });
 
   it('a check is published for every outcome where GitHub could be reached', async () => {
-    for (const [name, options] of OUTCOMES.slice(0, 10)) {
+    for (const [name, options] of OUTCOMES.slice(0, 11)) {
       const fake = fakeAction({ inputs: { token: 'tok' }, ...options });
       await runAction(fake.deps);
       expect(fake.published, name).toHaveLength(1);

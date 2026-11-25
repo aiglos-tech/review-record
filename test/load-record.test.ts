@@ -45,6 +45,38 @@ describe('loadRecord', () => {
     expect(result).toEqual({ kind: 'invalid', path: PATH, errors: ['/rounds must be >= 1'] });
   });
 
+  it('is invalid, naming the limit, when the file is over 256 KB', async () => {
+    // Checked before parsing: Ajv with allErrors on a huge file is what could
+    // exhaust memory and fail the job.
+    const text = JSON.stringify({ pad: 'x'.repeat(262_145 - 10) });
+    expect(Buffer.byteLength(text, 'utf8')).toBe(262_145);
+    const result = await loadRecord(PATH, async () => text);
+    expect(result).toEqual({
+      kind: 'invalid',
+      path: PATH,
+      errors: ['file is 257 KB, over the 256 KB limit for a review record'],
+    });
+  });
+
+  it('counts bytes, not characters, against the limit', async () => {
+    // 'é' is two bytes in UTF-8: 131,073 of them are 262,146 bytes.
+    const result = await loadRecord(PATH, async () => 'é'.repeat(131_073));
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    expect(result.errors[0]).toMatch(/over the 256 KB limit/);
+  });
+
+  it('parses a file of exactly 256 KB as usual', async () => {
+    const text = JSON.stringify({ pad: 'x'.repeat(262_144 - 10) });
+    expect(Buffer.byteLength(text, 'utf8')).toBe(262_144);
+    const result = await loadRecord(PATH, async () => text);
+    expect(result.kind).toBe('invalid');
+    if (result.kind !== 'invalid') return;
+    // Schema errors, not the size error: the file was parsed and validated.
+    expect(result.errors.some((e) => /256 KB/.test(e))).toBe(false);
+    expect(result.errors.length).toBeGreaterThan(0);
+  });
+
   it('is valid with raw byte-identical to the file text', async () => {
     const text = fixtureText('brief-example.json');
     const result = await loadRecord(PATH, async () => text);

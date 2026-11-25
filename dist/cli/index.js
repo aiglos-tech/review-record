@@ -35870,6 +35870,17 @@ __nccwpck_require__.d(__webpack_exports__, {
 const external_node_path_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:path");
 // EXTERNAL MODULE: external "node:util"
 var external_node_util_ = __nccwpck_require__(7975);
+;// CONCATENATED MODULE: ./src/core/constants.ts
+const CHECK_NAME = 'review-record';
+const SCHEMA_ID = 'review-record/v1';
+const DEFAULT_RECORD_PATH = 'review-record.json';
+// GitHub rejects check-run output fields over 65,535 characters; staying well
+// under it leaves room for the truncation notes (BRIEF §3).
+const OUTPUT_LIMIT = 60_000;
+// About 5x a very large real record. Checked before parsing, because Ajv with
+// allErrors on a huge invalid file is what could exhaust memory and fail the job.
+const MAX_RECORD_BYTES = 262_144;
+
 // EXTERNAL MODULE: ./node_modules/ajv/dist/2020.js
 var _2020 = __nccwpck_require__(2210);
 // EXTERNAL MODULE: ./node_modules/ajv-formats/dist/index.js
@@ -35934,6 +35945,7 @@ function validateRecord(data) {
 
 ;// CONCATENATED MODULE: ./src/core/load-record.ts
 
+
 function messageOf(error) {
     return error instanceof Error ? error.message : String(error);
 }
@@ -35951,6 +35963,18 @@ async function loadRecord(path, readFile) {
     if (raw === undefined) {
         return { kind: 'missing', path };
     }
+    // An oversized file is invalid, not a new outcome: it still gets a neutral
+    // check with a plain reason, and no caller has to learn a new kind.
+    const bytes = Buffer.byteLength(raw, 'utf8');
+    if (bytes > MAX_RECORD_BYTES) {
+        // Rounded up, so a file just over the limit never reads as "256 KB, over 256 KB".
+        const kb = (n) => Math.ceil(n / 1024);
+        return {
+            kind: 'invalid',
+            path,
+            errors: [`file is ${kb(bytes)} KB, over the ${kb(MAX_RECORD_BYTES)} KB limit for a review record`],
+        };
+    }
     let data;
     try {
         // A leading UTF-8 BOM (PowerShell's `-Encoding UTF8` writes one) is not an
@@ -35966,14 +35990,6 @@ async function loadRecord(path, readFile) {
         : { kind: 'invalid', path, errors: result.errors };
 }
 
-;// CONCATENATED MODULE: ./src/core/constants.ts
-const CHECK_NAME = 'review-record';
-const SCHEMA_ID = 'review-record/v1';
-const DEFAULT_RECORD_PATH = 'review-record.json';
-// GitHub rejects check-run output fields over 65,535 characters; staying well
-// under it leaves room for the truncation notes (BRIEF §3).
-const OUTPUT_LIMIT = 60_000;
-
 ;// CONCATENATED MODULE: ./src/core/to-check-run.ts
 
 const MAX_ERRORS = 50;
@@ -35982,7 +35998,7 @@ const MAX_ERRORS = 50;
 const MAX_CELL = 1_000;
 const MIN_STALE_PREFIX = 7;
 const TASK_IN_TITLE = /\b[A-Z][A-Z0-9]+-\d+\b/;
-const TRUNCATED_NOTE = "Table truncated — the full record is in the check's details.";
+const EMBEDDED_NOTE = "Table truncated — the full record is in the check's details.";
 const ATTESTED = 'Attested by this repository, not proven.';
 // Record text is untrusted and lands in Markdown: a `|` would split a table
 // cell and a line break would end the row, so both are neutralised.
@@ -36070,7 +36086,12 @@ function join(blocks) {
 // The unfixed list and the findings table grow with the record; everything
 // else is bounded. So rows are added only while the whole summary, closing
 // lines included, still fits.
-function validSummary(record, target) {
+// The note points where the full record really is: the details when it is
+// embedded there, otherwise the file itself at the reviewed head.
+function truncatedNote(embedded, path, headSha) {
+    return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${headSha}.`;
+}
+function validSummary(record, target, truncated) {
     const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
     const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
     const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
@@ -36080,11 +36101,11 @@ function validSummary(record, target) {
     });
     const unfixedHead = ['**Material findings not fixed**'];
     const detailHead = ['| Severity | Status | Ref / reason | Summary |', '|---|---|---|---|'];
-    const build = (u, d, truncated) => join([
+    const build = (u, d, isTruncated) => join([
         ...fixedPart,
         unfixed.length > 0 ? [...unfixedHead, ...unfixedRows.slice(0, u)] : [],
         record.findings.length > 0 ? [...detailHead, ...detailRows.slice(0, d)] : [],
-        truncated ? [TRUNCATED_NOTE] : [],
+        isTruncated ? [truncated] : [],
         [ATTESTED],
     ]);
     const full = build(unfixedRows.length, detailRows.length, false);
@@ -36111,7 +36132,7 @@ function validText(raw, path, headSha) {
     const body = raw.startsWith('\uFEFF') ? raw.slice(1) : raw;
     // The body alone over the limit can never be embedded, so skip the scan.
     if (body.length > OUTPUT_LIMIT)
-        return tooLarge(body.length, path, headSha);
+        return { text: tooLarge(body.length, path, headSha), embedded: false };
     // A loop, not Math.max(...runs): spreading every run as one argument each
     // can overflow the stack, and the core must not throw.
     let longestRun = 0;
@@ -36120,7 +36141,9 @@ function validText(raw, path, headSha) {
     // A fence longer than any backtick run in the content cannot be closed by it.
     const fence = '`'.repeat(Math.max(3, longestRun + 1));
     const text = `${fence}json\n${body}${body.endsWith('\n') ? '' : '\n'}${fence}`;
-    return text.length <= OUTPUT_LIMIT ? text : tooLarge(body.length, path, headSha);
+    return text.length <= OUTPUT_LIMIT
+        ? { text, embedded: true }
+        : { text: tooLarge(body.length, path, headSha), embedded: false };
 }
 function tooLarge(length, path, headSha) {
     return `Record is ${length} characters, too large to embed. Read ${path} at ${headSha}.`;
@@ -36158,16 +36181,19 @@ function toCheckRun(result, target) {
                 },
             };
         }
-        case 'valid':
+        case 'valid': {
+            // The text is decided first: the summary's truncation note depends on it.
+            const { text, embedded } = validText(result.raw, result.path, target.headSha);
             return {
                 ...base,
                 conclusion: 'success',
                 output: {
                     title: digest(result.record),
-                    summary: validSummary(result.record, target),
-                    text: validText(result.raw, result.path, target.headSha),
+                    summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha)),
+                    text,
                 },
             };
+        }
     }
 }
 

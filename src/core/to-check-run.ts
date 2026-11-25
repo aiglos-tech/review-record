@@ -7,7 +7,7 @@ const MAX_ERRORS = 50;
 const MAX_CELL = 1_000;
 const MIN_STALE_PREFIX = 7;
 const TASK_IN_TITLE = /\b[A-Z][A-Z0-9]+-\d+\b/;
-const TRUNCATED_NOTE = "Table truncated — the full record is in the check's details.";
+const EMBEDDED_NOTE = "Table truncated — the full record is in the check's details.";
 const ATTESTED = 'Attested by this repository, not proven.';
 
 // Record text is untrusted and lands in Markdown: a `|` would split a table
@@ -106,7 +106,13 @@ function join(blocks: ReadonlyArray<ReadonlyArray<string>>): string {
 // The unfixed list and the findings table grow with the record; everything
 // else is bounded. So rows are added only while the whole summary, closing
 // lines included, still fits.
-function validSummary(record: ReviewRecord, target: PublishTarget): string {
+// The note points where the full record really is: the details when it is
+// embedded there, otherwise the file itself at the reviewed head.
+function truncatedNote(embedded: boolean, path: string, headSha: string): string {
+  return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${headSha}.`;
+}
+
+function validSummary(record: ReviewRecord, target: PublishTarget, truncated: string): string {
   const fixedPart = [warningsOf(record, target), overviewTable(record, target)];
   const unfixed = record.findings.filter((f) => f.severity === 'material' && f.status !== 'fixed');
   const unfixedRows = unfixed.map((f) => `- ${cell(f.summary)} — ${f.status}: ${cell(destinationOf(f) ?? '')}`);
@@ -117,11 +123,11 @@ function validSummary(record: ReviewRecord, target: PublishTarget): string {
   const unfixedHead = ['**Material findings not fixed**'];
   const detailHead = ['| Severity | Status | Ref / reason | Summary |', '|---|---|---|---|'];
 
-  const build = (u: number, d: number, truncated: boolean): string => join([
+  const build = (u: number, d: number, isTruncated: boolean): string => join([
     ...fixedPart,
     unfixed.length > 0 ? [...unfixedHead, ...unfixedRows.slice(0, u)] : [],
     record.findings.length > 0 ? [...detailHead, ...detailRows.slice(0, d)] : [],
-    truncated ? [TRUNCATED_NOTE] : [],
+    isTruncated ? [truncated] : [],
     [ATTESTED],
   ]);
 
@@ -144,12 +150,14 @@ function validSummary(record: ReviewRecord, target: PublishTarget): string {
   return build(u, d, true);
 }
 
-function validText(raw: string, path: string, headSha: string): string {
+type ValidText = { readonly text: string; readonly embedded: boolean };
+
+function validText(raw: string, path: string, headSha: string): ValidText {
   // A leading BOM is the file's encoding marker, not record content; embedded,
   // it would sit inside the fence and make the block unparseable as JSON.
   const body = raw.startsWith('\uFEFF') ? raw.slice(1) : raw;
   // The body alone over the limit can never be embedded, so skip the scan.
-  if (body.length > OUTPUT_LIMIT) return tooLarge(body.length, path, headSha);
+  if (body.length > OUTPUT_LIMIT) return { text: tooLarge(body.length, path, headSha), embedded: false };
   // A loop, not Math.max(...runs): spreading every run as one argument each
   // can overflow the stack, and the core must not throw.
   let longestRun = 0;
@@ -157,7 +165,9 @@ function validText(raw: string, path: string, headSha: string): string {
   // A fence longer than any backtick run in the content cannot be closed by it.
   const fence = '`'.repeat(Math.max(3, longestRun + 1));
   const text = `${fence}json\n${body}${body.endsWith('\n') ? '' : '\n'}${fence}`;
-  return text.length <= OUTPUT_LIMIT ? text : tooLarge(body.length, path, headSha);
+  return text.length <= OUTPUT_LIMIT
+    ? { text, embedded: true }
+    : { text: tooLarge(body.length, path, headSha), embedded: false };
 }
 
 function tooLarge(length: number, path: string, headSha: string): string {
@@ -197,15 +207,18 @@ export function toCheckRun(result: LoadResult, target: PublishTarget): CheckRunO
         },
       };
     }
-    case 'valid':
+    case 'valid': {
+      // The text is decided first: the summary's truncation note depends on it.
+      const { text, embedded } = validText(result.raw, result.path, target.headSha);
       return {
         ...base,
         conclusion: 'success',
         output: {
           title: digest(result.record),
-          summary: validSummary(result.record, target),
-          text: validText(result.raw, result.path, target.headSha),
+          summary: validSummary(result.record, target, truncatedNote(embedded, result.path, target.headSha)),
+          text,
         },
       };
+    }
   }
 }

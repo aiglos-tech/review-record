@@ -151,7 +151,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-008: Cap the record file size so a huge file cannot fail the job
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** High  
 **Duration:** 2–4 hours  
 **Category:** Backend  
@@ -161,6 +162,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Source:** TASK-001 review (card c — never-block risk, reproduced by the reviewer)  
 **Questions:** none  
 **Review:** /code-review (high) — 0 material / 7 advisory, 1 round
+**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; review drops accepted (the "does not match schema" heading for an over-cap file not carded); optional local validate check not run by the user; suite 210 green at the end of the batch  
 
 **Description:** `src/core/validate-record.ts:13` compiles Ajv with `allErrors: true`, and `src/core/load-record.ts` reads the whole file with no size limit. The TASK-001 reviewer measured 379 MB of heap for a 1.5 MB invalid file; a large enough one exhausts memory and fails the job, breaking the never-block rule (`CLAUDE.md` → Critical Rules 8). **Fold (TASK-002 review):** `toCheckRun`'s truncation note says the full record is in the check's details, but a record big enough to truncate the summary is usually too big to embed, so `text` holds only the "too large" note — fix that wording with the size decisions.
 
