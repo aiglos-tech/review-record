@@ -104,6 +104,31 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 - `$schema` is optional: the schema's URL above. Agents and editors use it to validate the record while writing it.
 - Unknown extra fields are allowed and ignored.
 
+## For AI agents
+
+Most records are written by an AI agent, and an agent only writes one if its instructions say so. Paste this block into your `CLAUDE.md`, `AGENTS.md` or Cursor rules:
+
+```text
+After every code review of a pull request, record it in review-record.json:
+
+1. Write review-record.json at the repository root, following the schema at
+   https://raw.githubusercontent.com/aiglos-tech/review-record/main/schema/review-record.v1.json
+   Set "$schema" to that URL and "schema" to "review-record/v1".
+   Fill pr.repo (owner/name), pr.number, and pr.head_sha: the commit you reviewed.
+   Fill reviewer.name, reviewer.kind ("ai" or "human"), rounds (1 or more)
+   and recorded_at (an RFC 3339 date-time, such as 2026-10-22T10:00:00Z).
+2. Record every finding with its summary, its severity (material or advisory)
+   and what happened to it: "fixed", "carded" with "ref" (the card or issue
+   that will fix it), or "dropped" with "reason" (why it will not be fixed).
+3. Record every question raised in the review, with "answered" (true or false)
+   and its answer.
+4. Run: npx review-record validate review-record.json
+   Fix the file until the command prints: valid
+5. Commit review-record.json on its own, as the last commit on the pull request.
+```
+
+Committing the record on its own matters: when the only change after the reviewed commit is the record file, the check does not mark the review stale (see [Stale review](#what-the-check-shows)). The `npx` command works once the package is published to npm; until then, use the [command-line tool](#command-line-tool) installed from GitHub.
+
 ## What the check shows
 
 | Record | Conclusion | Check |
@@ -173,6 +198,8 @@ jobs:
 ```
 
 Why this is safe: the publishing workflow never checks out or runs code from the pull request. The artifact comes from the fork, so it is untrusted data. The Action only parses it as JSON and checks it against the schema. The `sha` input puts the check on the pull request's head commit.
+
+In this setup a record committed after the review is always shown as a **Stale review**. The Action reads the record from the artifact folder, so its path never matches the file GitHub's compare lists, and the [record-only exception](#what-the-check-shows) does not apply.
 
 In this pattern the Action cannot see the pull request title, so give the record a `task_ref` if you want the task shown.
 
