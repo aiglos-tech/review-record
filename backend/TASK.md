@@ -201,7 +201,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Infrastructure  
 **Depends On:** None  
 **Summary:** `package.json` is no longer `private` and lists only what users need, so `npm pack --dry-run` shows the schema and the CLI and `npx review-record validate` will work once the owner publishes.  
-**Ready:** 2026-11-25 @ 450a254 — `npm pack --dry-run` and `npm view` run at HEAD (below)  
+**Ready:** 2026-11-25 @ 7a72f41 — re-checked: `package.json` and `STACK.md` unchanged since 450a254; `backend/` changed only in docs (it is named here only as a path npm must not pack). First stamped 450a254: `npm pack --dry-run` and `npm view` run (below)  
 **Source:** BRIEF §2.3, §5.12 (master TASK-284)  
 **Questions:** none  
 **Review:** —
