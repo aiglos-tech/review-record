@@ -22,8 +22,9 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-1. TASK-026 · BUILD · — (runtime deps to devDependencies; before the first `npm publish`; placement to confirm)
-2. TASK-025 · SPEC · — (record-only exception for the fork setup; one design choice open; placement to confirm)
+0. TASK-027 · BUILD · — (batch D: runs TASK-026, then TASK-025)
+1. TASK-026 · BUILD · — (runtime deps to devDependencies; before the first `npm publish`)
+2. TASK-025 · BUILD alongside · disjoint from TASK-026 (README only vs `package.json`) — (fork setup: download to the workspace root; docs only)
 
 _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. TASK-025 and TASK-026 filed from its review stop, beside it. **Release order (owner):** run `npm publish`, or at least claim the `review-record` name, before making the repo public: the README's agent block runs `npx review-record`._
 
@@ -50,32 +51,69 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ### TASK-025: The record-only stale exception works in the fork setup
 **Status:** TODO
 **Priority:** Normal
-**Duration:** 2–3 hours
+**Duration:** 1 hour
 **Category:** Integration
 **Depends On:** None
 **Summary:** In the two-workflow fork setup, a record committed on its own after the review is not shown as stale, as it already is in the same-repo setup.
+**Ready:** 2026-11-25 @ 8f4b622 — README and `run.ts` read at HEAD; open choice settled by SPEC (below)
 **Source:** TASK-024 cross-task review (card (d), accepted by the owner at its review stop)
 **Questions:** none
 **Review:** —
 
-**Description:** TASK-022 clears the stale warning when GitHub's compare lists only the record file. It matches `files[0] === repoRelative(result.path)` in `src/core/run.ts` (`recordOnlySince`, `repoRelative` at l.44). In the fork pattern (README → Forks) the publish workflow reads `review-record-artifact/review-record.json`, but compare lists `review-record.json`, so it never matches and every record committed last shows **Stale review**. The README says so today (end of `## Forks`). That publish workflow's `permissions:` also lacks `contents: read`, which the compare read needs on a private repo.
+**Description:** TASK-022 clears the stale warning when GitHub's compare lists only the record file. It matches `files[0] === repoRelative(result.path)` in `src/core/run.ts` (`recordOnlySince`, `repoRelative` at l.44). In the fork pattern (README → Forks) the publish workflow downloads the artifact into `review-record-artifact/` and passes `path: review-record-artifact/review-record.json`, but compare lists `review-record.json`, so it never matches and every record committed last shows **Stale review**. The README says so today (end of `## Forks`). That publish workflow's `permissions:` also lacks `contents: read`, which the compare read needs on a private repo.
 
-**Open choice (SPEC settles it with the owner before `Ready:`):** (a) a new optional Action input naming the record's path in the repository, used only for the compare match (recommended: explicit, keeps today's strict match); or (b) match on the file name alone when the path is outside the checkout (no new input, but looser: a same-named file elsewhere would match).
+**Decision (SPEC, 2026-11-25): option (c), docs only.** The publish job has no checkout, so its workspace is empty. Download the artifact into the workspace root (`download-artifact` without `path:`, which defaults to `$GITHUB_WORKSPACE`), and the Action reads `review-record.json` at its default path. That is the same repo-relative path compare lists, so the existing match works with no code or contract change. Rejected: (a) a new optional Action input for the repo path (a contract addition for a case the docs can solve); (b) matching on the file name alone (looser: a same-named file elsewhere would clear a real stale warning). Owner may overrule at BUILD; (a) stays possible later, since an optional input grows v1 compatibly.
 
-**Technical Constraints:** the read can only take a warning away; any doubt stays stale. Never block. A new input is a contract addition to `action.yml` (optional, so v1 grows compatibly). Tier **high** (contract, conclusion logic).
+**Readiness (SPEC, 2026-11-25 @ 8f4b622):**
+- checked: `recordOnlySince` (`src/core/run.ts`) returns true only for `status === 'ahead'`, one file, equal to `repoRelative(result.path)`; `repoRelative('review-record.json')` is `review-record.json`.
+- checked: README → Forks: the upload job uploads `path: review-record.json`; the publish job sets `path: review-record-artifact` on download, and `path: review-record-artifact/review-record.json` on the Action; permissions are `checks: write`, `actions: read`; the "always shown as a **Stale review**" paragraph follows the safety note.
+- checked: a single uploaded file is stored at the artifact's root, so downloading it to the workspace gives `./review-record.json`.
+- untested: the fork workflows on GitHub, and that compare in the base repo resolves a fork's commit SHAs. Neither can run here; a real fork run is not in TASK-006. If it fails in use, the warning stays (the safe side), and a report reopens this.
+- limit: a record kept at a non-root path (`reviews/r.json`) is uploaded as `r.json` and still never matches. State it in one sentence; not worth an input until someone hits it.
 
-**Files and ordered work steps (for option (a); discover the rest under `src/`):**
-1. `action.yml`: optional input for the record's repo path. `src/action.ts`: read it and pass it to the core.
-2. `src/core/run.ts` → `recordOnlySince`: match against that path when given.
-3. Tests in `test/run.test.ts` and `test/action.test.ts`, seen red first: artifact path + repo-path input → no stale warning; no input → stale as today.
-4. `README.md` → Forks: add the input and `contents: read` to the publish workflow, and replace the "always shown as stale" sentence.
-5. `npm test`, `npm run typecheck`, `npm run build`.
+**Technical Constraints:** docs only; no source, no `action.yml` change. The publish job must still never check out the pull request's code: the workspace holds only the artifact. Tier **medium**.
+
+**Files and ordered work steps:**
+1. `README.md` → Forks, publish workflow: remove `path: review-record-artifact` from the `download-artifact` step; remove the Action's `path:` line (the default `review-record.json` is right); add `contents: read` to `permissions:`, with a comment that the compare read needs it.
+2. Same section: replace the "always shown as a **Stale review**" paragraph with one saying the record-only exception applies when the record is at the repository root, and why the download goes to the workspace root (the job has no checkout, so nothing else is there).
+3. Keep the "Why this is safe" paragraph true: the job still never checks out or runs the pull request's code.
+4. Lint the two YAML blocks (`npx --yes yaml-lint` or `node -e` with a YAML parser already in `node_modules`, if any; else read them by eye) and say which was used.
 
 **Acceptance Criteria:**
-- [ ] In the fork setup as the README shows it, a record committed on its own is not shown as stale.
-- [ ] Without the new setting, behaviour is unchanged.
+- [ ] In the fork setup as the README shows it, the Action reads `review-record.json`, the path compare lists, so a record committed on its own is not shown as stale.
+- [ ] The publish workflow grants `contents: read` and still has no checkout.
+- [ ] The non-root limit is stated.
 
 **References:** TASK-022; `src/core/run.ts`; README → Forks; batch report `backend/batches/TASK-024.md`.
+
+---
+
+### TASK-027: Batch D — no runtime dependencies, fork setup record-only exception (TASK-026, TASK-025)
+**Status:** TODO  
+**Priority:** Normal  
+**Duration:** 2 hours (human pace; does not size the batch)  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** One unattended BUILD of the last pre-v1 build work: runtime dependencies moved to dev, and the fork setup's record-only stale exception, reviewed and approved once at the end.  
+**Batch:** TASK-026, TASK-025  
+**Questions:** none  
+**Review:** —
+
+**Description:** Goal: *v1 ready for the owner's release check (BRIEF §5)*, the last build work before the real run.
+
+**Readiness (SPEC, 2026-11-25 @ 8f4b622):** open cards 4, ready 3. Both members ready, premises run (each card's readiness block).
+
+**Left out:** TASK-006, `Actor: agent+human` (every step is the owner's, and it is the testing step). TASK-019 depends on TASK-006.
+
+**One list of two:** the members are disjoint (TASK-026: `package.json`, `package-lock.json`, `test/package.test.ts`, `dist/` checked unchanged; TASK-025: `README.md` only). A batch needs at least two cards, so they run as one list, TASK-026 first (it must leave `dist/` byte-identical; a changed bundle is its stop). No cross-task review is expected: no shared file.
+
+**For the coordinator:** both members are tier **medium**. TASK-025 is docs only; its review gate still runs over the README diff.
+
+**Acceptance Criteria:**
+- [ ] Each member is built, reviewed and snapshotted, or stopped with its reason on its card.
+- [ ] The batch report is written, then one review stop and *approve*, giving one commit per member in batch order.
+
+**References:** `skills/batch-build/SKILL.md`; the members' cards.
 
 ---
 
@@ -86,9 +124,15 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Infrastructure
 **Depends On:** None
 **Summary:** `@actions/core`, `@actions/github`, `ajv` and `ajv-formats` move to `devDependencies`, so `npx review-record` installs only the self-contained bundle and starts faster.
+**Ready:** 2026-11-25 @ 8f4b622 — packed CLI run with no `node_modules` (below)
 **Source:** TASK-021 review (card (d), accepted by the owner at the TASK-024 review stop)
 **Questions:** none
 **Review:** —
+
+**Readiness (SPEC, 2026-11-25 @ 8f4b622):**
+- checked: `package.json` l.28–33 lists exactly the four packages under `dependencies`.
+- checked: `npm pack --pack-destination <scratch>`, extracted, then `node <scratch>/package/dist/cli/index.js validate test/fixtures/brief-example.json` run from `/tmp` (no `node_modules` above it) → `valid`, exit 0. The tarball holds only `LICENSE`, `README.md`, `package.json`, `dist/` and `schema/`. So the bundle needs none of the four at run time.
+- untested: that `npm run build` leaves `dist/` byte-identical after the move (ncc resolves from `node_modules`, which `devDependencies` still fill). Step 3 checks it; a changed bundle is a stop.
 
 **Description:** `package.json` (l.28–33) lists the four packages under `dependencies`, so `npx` installs them. Both entry points are bundled by ncc into `dist/` and need none of them at run time (TASK-021's reviewer ran the CLI from the packed tarball with no `node_modules`). Best done before the first `npm publish`.
 
@@ -116,7 +160,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** TASK-006  
 **Summary:** Record text ending a word with a backslash before a pipe (`a\|b`) stays in one table cell on the check page, as `cell()`'s comment promises.  
-**Ready:** 2026-11-25 @ 450a254 — code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
+**Ready:** 2026-11-25 @ 8f4b622 — re-checked after batch C: `cell()` unchanged (`&`, `<`, `>`, then `|`); TASK-022 added one more `cell()` call site. Earlier: code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
 **Source:** TASK-010 review (card — breaks the promise in `cell()`'s comment; owner accepted at the TASK-016 review stop)  
 **Questions:** none  
 **Review:** —
