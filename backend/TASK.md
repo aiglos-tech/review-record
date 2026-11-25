@@ -201,13 +201,13 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Infrastructure  
 **Depends On:** None  
 **Summary:** `package.json` is no longer `private` and lists only what users need, so `npm pack --dry-run` shows the schema and the CLI and `npx review-record validate` will work once the owner publishes.  
-**Ready:** 2026-11-25 @ 7a72f41 — re-checked: `package.json` and `STACK.md` unchanged since 450a254; `backend/` changed only in docs (it is named here only as a path npm must not pack). First stamped 450a254: `npm pack --dry-run` and `npm view` run (below)  
+**Ready:** 2026-11-25 @ 7a72f41 — re-checked: `package.json` and `STACK.md` unchanged since 450a254; the doc home changed only in docs. First stamped 450a254: `npm pack --dry-run` and `npm view` run (below)  
 **Source:** BRIEF §2.3, §5.12 (master TASK-284)  
 **Questions:** none  
 **Review:** —
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
-- checked: `package.json` has `"private": true`, `"version": "0.0.0"`, `"bin": {"review-record": "dist/cli/index.js"}` and no `files` field. `npm pack --dry-run` packs 141 files, 1.2 MB: the tests, `backend/`, the workflow docs and `adapters/` included.
+- checked: `package.json` has `"private": true`, `"version": "0.0.0"`, `"bin": {"review-record": "dist/cli/index.js"}` and no `files` field. `npm pack --dry-run` packs 141 files, 1.2 MB: the tests, the doc home, the workflow docs and the adapters included.
 - checked: `dist/cli/index.js` starts with `#!/usr/bin/env node`, so `bin` works as is.
 - checked: `npm view review-record` → E404, so the name is free today (the owner's publish can still lose it; not this card's risk).
 - checked: `LICENSE` is at the repo root.
@@ -219,13 +219,13 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Files and ordered work steps:**
 1. `package.json`: remove `"private": true`. Add `"files": ["dist/", "schema/"]` (npm always adds `README.md`, `LICENSE` and `package.json`). Add `"repository": {"type": "git", "url": "git+https://github.com/aiglos-tech/review-record.git"}` and `"homepage"` to the repo URL.
 2. `test/package.test.ts` (new): read `package.json` and assert `private` is absent or false, and `files` includes `schema/` and `dist/`. Seen red first.
-3. Run `npm pack --dry-run` and paste the file list on this card. It must list `schema/review-record.v1.json` and `dist/cli/index.js`, and no `test/`, `src/` or `backend/` files.
+3. Run `npm pack --dry-run` and paste the file list on this card. It must list `schema/review-record.v1.json` and `dist/cli/index.js`, and nothing from the tests, the sources or the doc home.
 4. `STACK.md` → User-run: add `npm publish` (owner, at release) if it is not listed.
 5. `npm test`, `npm run typecheck`.
 
 **Acceptance Criteria:**
 - [ ] `package.json` is not private and has a `files` list; a test asserts both.
-- [ ] `npm pack --dry-run` lists the schema and the CLI and nothing from `test/`, `src/` or `backend/`; output recorded here.
+- [ ] `npm pack --dry-run` lists the schema and the CLI and nothing from the tests, the sources or the doc home; output recorded here.
 - [ ] `npm publish` is listed as User-run.
 
 **References:** BRIEF §2.3, §5.12; `package.json`; `STACK.md` → User-run.
