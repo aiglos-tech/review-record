@@ -177,6 +177,7 @@ on:
     types: [completed]
 permissions:
   checks: write
+  contents: read   # the compare read that spots a record committed on its own
   actions: read
 jobs:
   publish:
@@ -184,22 +185,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # No checkout: this job never fetches or runs the pull request's code.
+      # The workspace is empty, so the record lands at ./review-record.json,
+      # the Action's default path.
       - uses: actions/download-artifact@v4
         continue-on-error: true   # no artifact means no record: the check says so, as neutral
         with:
           name: review-record
-          path: review-record-artifact
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
       - uses: <owner>/review-record@v1
         with:
-          path: review-record-artifact/review-record.json
           sha: ${{ github.event.workflow_run.head_sha }}
 ```
 
 Why this is safe: the publishing workflow never checks out or runs code from the pull request. The artifact comes from the fork, so it is untrusted data. The Action only parses it as JSON and checks it against the schema. The `sha` input puts the check on the pull request's head commit.
 
-In this setup a record committed after the review is always shown as a **Stale review**. The Action reads the record from the artifact folder, so its path never matches the file GitHub's compare lists, and the [record-only exception](#what-the-check-shows) does not apply.
+The artifact is downloaded into the workspace root on purpose. The job has no checkout, so nothing else is there, and the record sits at `review-record.json`: the same path GitHub's compare lists. So a record committed on its own after the review is not shown as stale, as in the same-repository setup (the [record-only exception](#what-the-check-shows)). This holds for a record at the repository root only. A record kept elsewhere, such as `reviews/record.json`, is uploaded without its folder: set the Action's `path` to its file name (`record.json`), and expect a record committed after the review to be shown as a **Stale review**.
 
 In this pattern the Action cannot see the pull request title, so give the record a `task_ref` if you want the task shown.
 
