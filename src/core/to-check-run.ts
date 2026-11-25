@@ -11,10 +11,21 @@ const EMBEDDED_NOTE = "Table truncated — the full record is in the check's det
 const ATTESTED = 'Attested by this repository, not proven.';
 
 // Record text is untrusted and lands in Markdown: a `|` would split a table
-// cell and a line break would end the row, so both are neutralised.
+// cell and a line break would end the row, so both are neutralised. GitHub
+// renders HTML in Markdown too, so a reviewer's `<details>` or `<img>` would
+// become markup and could swallow the rest of the summary; escaping to entities
+// shows it as written — except inside a reviewer's own backtick code span,
+// where entities show literally: the trade-off the owner chose over code spans
+// or stripping (TASK-010). The clip comes first so a cut never falls inside an
+// entity, and `&` is escaped first so the other entities are not escaped twice.
 function cell(value: string): string {
-  const flat = value.replace(/\r\n|\r|\n/g, ' ').replace(/\|/g, '\\|');
-  return flat.length > MAX_CELL ? `${flat.slice(0, MAX_CELL)}…` : flat;
+  const flat = value.replace(/\r\n|\r|\n/g, ' ');
+  const clipped = flat.length > MAX_CELL ? `${flat.slice(0, MAX_CELL)}…` : flat;
+  return clipped
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\|/g, '\\|');
 }
 
 function plural(n: number, word: string): string {
@@ -59,10 +70,10 @@ function warningsOf(record: ReviewRecord, target: PublishTarget): ReadonlyArray<
   const expectedRepo = `${target.owner}/${target.repo}`;
   // Warnings only: a stale or misaddressed record is still shown, never blocked.
   const stale = isStale(record.pr.head_sha, target.headSha)
-    ? [`> **Stale review:** the record reviewed commit ${cell(record.pr.head_sha)}, but this pull request's head is ${target.headSha}. Changes after the reviewed commit were not covered.`]
+    ? [`> **Stale review:** the record reviewed commit ${cell(record.pr.head_sha)}, but this pull request's head is ${cell(target.headSha)}. Changes after the reviewed commit were not covered.`]
     : [];
   const mismatch = record.pr.repo.toLowerCase() !== expectedRepo.toLowerCase()
-    ? [`> **Different repository:** the record names ${cell(record.pr.repo)}, but this check is on ${expectedRepo}.`]
+    ? [`> **Different repository:** the record names ${cell(record.pr.repo)}, but this check is on ${cell(expectedRepo)}.`]
     : [];
   return [...stale, ...mismatch];
 }
@@ -109,7 +120,7 @@ function join(blocks: ReadonlyArray<ReadonlyArray<string>>): string {
 // The note points where the full record really is: the details when it is
 // embedded there, otherwise the file itself at the reviewed head.
 function truncatedNote(embedded: boolean, path: string, headSha: string): string {
-  return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${headSha}.`;
+  return embedded ? EMBEDDED_NOTE : `Table truncated — the record is too large to embed; read ${cell(path)} at ${cell(headSha)}.`;
 }
 
 function validSummary(record: ReviewRecord, target: PublishTarget, truncated: string): string {
@@ -171,7 +182,7 @@ function validText(raw: string, path: string, headSha: string): ValidText {
 }
 
 function tooLarge(length: number, path: string, headSha: string): string {
-  return `Record is ${length} characters, too large to embed. Read ${path} at ${headSha}.`;
+  return `Record is ${length} characters, too large to embed. Read ${cell(path)} at ${cell(headSha)}.`;
 }
 
 // Every outcome maps to success or neutral: the conclusion is decided here, and

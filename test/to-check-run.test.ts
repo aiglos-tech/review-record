@@ -103,7 +103,8 @@ describe('toCheckRun', () => {
     const run = toCheckRun(result, TARGET);
     expect(run.conclusion).toBe('neutral');
     expect(run.output.title).toBe('Review record is invalid');
-    expect(run.output.summary).toContain('- /rounds must be >= 1');
+    // Escaped like all record-derived text; GitHub displays it as `>=`.
+    expect(run.output.summary).toContain('- /rounds must be &gt;= 1');
     expect(run.output.summary).toContain("- /pr must have required property 'repo'");
   });
 
@@ -203,6 +204,55 @@ describe('toCheckRun', () => {
     // The fence is longer than any backtick run, so the block still parses back.
     expect(JSON.parse(fencedJson(run.output.text))).toEqual(shape);
     expect(run.output.text?.startsWith('`````json\n')).toBe(true);
+  });
+
+  it('shows HTML in record text as written, so it cannot hide the rows after it', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      reviewer: { name: 'Eve <details>', kind: 'human' },
+      findings: [
+        { severity: 'material', summary: 'Missing alt on <img src=x onerror=alert(1)>', status: 'carded', ref: '<b>VOVO-1' },
+        { severity: 'advisory', summary: 'Second finding', status: 'dropped', reason: 'a <!-- b' },
+      ],
+    })), TARGET);
+    const summary = run.output.summary;
+    // The summary's own markup uses no `<`, so any `<` would be the record's.
+    expect(summary).not.toContain('<');
+    expect(summary).toContain('| Reviewer | Eve &lt;details&gt; (human) |');
+    expect(summary).toContain('| material | carded | &lt;b&gt;VOVO-1 | Missing alt on &lt;img src=x onerror=alert(1)&gt; |');
+    expect(summary).toContain('| advisory | dropped | a &lt;!-- b | Second finding |');
+    expect(summary).toContain('- Missing alt on &lt;img src=x onerror=alert(1)&gt; — carded: &lt;b&gt;VOVO-1');
+  });
+
+  it('escapes an existing entity, so the text displays exactly as written', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [{ severity: 'advisory', summary: 'Use &amp; not & | x', status: 'fixed' }],
+    })), TARGET);
+    expect(run.output.summary).toContain('| advisory | fixed | — | Use &amp;amp; not &amp; \\| x |');
+  });
+
+  it('never cuts a long cell inside an entity', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [{ severity: 'advisory', summary: '<'.repeat(2_000), status: 'fixed' }],
+    })), TARGET);
+    expect(run.output.summary).toContain(`| ${'&lt;'.repeat(1_000)}… |`);
+  });
+
+  it('escapes HTML in the target repo and head SHA the warnings quote', async () => {
+    const target: PublishTarget = { owner: '<b>x', repo: 'y</b>', headSha: '<i>deadbeef' };
+    const run = toCheckRun(await loadShape(withSha('abc1234', { pr: { repo: 'owner/name', number: 1, head_sha: 'abc1234' } })), target);
+    expect(run.output.summary).not.toContain('<');
+    expect(run.output.summary).toContain('this check is on &lt;b&gt;x/y&lt;/b&gt;.');
+    expect(run.output.summary).toContain("this pull request's head is &lt;i&gt;deadbeef.");
+  });
+
+  it('escapes HTML in the path and head SHA of the too-large note and the truncation note', () => {
+    const shape = hugeRecord();
+    const result: LoadResult = { kind: 'valid', path: '<x>.json', record: shape as unknown as ReviewRecord, raw: JSON.stringify(shape, null, 2) };
+    const run = toCheckRun(result, { ...TARGET, headSha: '<i>' });
+    expect(run.output.text).not.toContain('<');
+    expect(run.output.text).toContain('Read &lt;x&gt;.json at &lt;i&gt;.');
+    expect(run.output.summary).not.toContain('<');
+    expect(run.output.summary).toContain('read &lt;x&gt;.json at &lt;i&gt;.');
   });
 
   it('returns the too-large note, not a throw, for a multi-megabyte record full of backtick runs', async () => {

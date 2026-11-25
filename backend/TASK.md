@@ -203,7 +203,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-010: Neutralise HTML in record text on the check page
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** Normal  
 **Duration:** 2–4 hours  
 **Category:** Backend  
@@ -214,6 +215,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Source:** TASK-002 review (card d — owner decides how)  
 **Questions:** none  
 **Review:** /code-review (medium) — 0 material / 6 advisory, 1 round (verdicts: code-span display drop, owner's trade-off; `&` in URL autolinks fold → TASK-006; `\|` split card; Markdown injection, escaped-length budget, fence-unescaped test drop)
+**Checks at approve:** approved 2026-11-25 at the batch TASK-016 review stop; the owner accepted escaped schema errors (`&gt;=`, shown as `>=`); backslash-pipe split filed as a card; `&` in issue URLs folded onto TASK-006; no local check needed (covered by tests)  
 
 **Description:** `src/core/to-check-run.ts` puts record strings into the Markdown summary through `cell()` (line 15), which only escapes `|`. Text like "Missing alt on <img>" or an unclosed `<details>` renders as markup and can swallow the rest of the summary. Escaping to entities shows them literally inside code spans, so the method is a trade-off for the owner: entity-escape `<` `>` `&` outside code spans, wrap values in code spans, or strip tags.
 
