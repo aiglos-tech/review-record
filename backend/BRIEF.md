@@ -3,6 +3,8 @@
 > **Who this is for:** the agent that builds `review-record`. You were not in the conversation that produced this. Everything you need is here. Where this brief is silent, ask; don't guess.
 > **Source of decisions:** AI Dev Workflow master, TASK-116 (business research), TASK-118 (this design), TASK-120 (hand-off and release). Decided with the owner, Peter Agada, 2026-10-22.
 > **Revised by the owner 2026-11-25, before v1 is tagged:** finding `status` is `fixed | carded | dropped` (was `fixed | recorded`); `carded` requires `ref`, `dropped` requires `reason` (§2.1, §2.2, §5.1). Built by TASK-013.
+> **Revised by the owner 2026-11-25:** the CLI's `publish` refuses a missing file instead of posting the neutral "no record" check (§2.3, §5.6). Built by TASK-014.
+> **Revised by the owner 2026-11-25, before v1 is tagged:** `head_sha` is hexadecimal only, and the §2.1 example's `head_sha` is a real 40-character SHA (was `abc123…`, which a hex rule would reject, breaking §5.1). Built by TASK-017.
 
 ---
 
@@ -36,7 +38,7 @@ One JSON file, `review-record.json`, written by the reviewer. Publish a JSON Sch
 ```json
 {
   "schema": "review-record/v1",
-  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123…" },
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b" },
   "task_ref": "VOVO-123",
   "reviewer": { "name": "Claude Code Review", "kind": "ai", "tier": "high" },
   "rounds": 2,
@@ -61,7 +63,7 @@ Field rules:
   - `dropped` requires `reason`: why it will not be fixed.
   - A material finding that is carded or dropped is allowed, but visible, with its `ref` or `reason`.
 - `task_ref`: optional; the issue key or item id the PR is for. If absent, read it from the PR title.
-- `head_sha`: the commit reviewed. If it doesn't match the PR's current head, show that clearly (the review is stale).
+- `head_sha`: the commit reviewed, as hexadecimal characters (the full SHA, or a prefix). If it doesn't match the PR's current head, show that clearly (the review is stale). A branch name such as `main` is invalid.
 - Unknown extra fields: allowed, and ignored.
 
 ### 2.2 The GitHub Action
@@ -89,7 +91,7 @@ For teams not using Actions, or for reviewers that run elsewhere:
 - `review-record validate <file>`: checks the file against the schema.
 - `review-record publish <file> --repo owner/name --sha <sha>`: posts the same check with a token.
 
-Same code as the Action, two entry points.
+Same code as the Action, two entry points. One difference: `publish` refuses a missing file (exits 1 and posts nothing), because a value typed as `<file>` may be a secret, and the "no record" check would publish it.
 
 ## 3. Constraints
 
@@ -115,7 +117,7 @@ Same code as the Action, two entry points.
 3. With a **missing** file, and with an **invalid** file (errors listed), it posts a **neutral** check. Never failure.
 4. A stale `head_sha` shows a visible warning.
 5. **No code path can conclude `failure`.** Asserted by a test.
-6. The CLI's `validate` and `publish` work the same way; `publish` is tested against a mocked API.
+6. The CLI's `validate` and `publish` work the same way as the Action, except that `publish` refuses a missing file and posts nothing (§2.3); `publish` is tested against a mocked API.
 7. Tests are seen **failing before** the code that makes them pass. Each test that guards a fix is shown red first.
 8. The README explains the two halves, the never-block rule, setup in five lines of YAML, the fork caveat, and the trust statement. It also mentions it's built with the AI Dev Workflow (one line, with a link).
 9. A **real run** on a private test pull request in one of the owner's repos (vovo-spaces or agada-tech-platform), with screenshots or the check's URL recorded.

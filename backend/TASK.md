@@ -22,8 +22,8 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-0. TASK-016 · BUILD · — batch B: TASK-008, TASK-010, TASK-011 (after TASK-015 is approved)
-3. TASK-017 · BUILD · — (from TASK-009's review, owner said yes at TASK-015's stop; *placement to confirm*: schema + validator + `dist/`, so it could join batch B)
+0. TASK-016 · BUILD · — batch B: TASK-017, TASK-008, TASK-010, TASK-011 (TASK-015 approved; ready to start)
+3. TASK-017 · BUILD · — (in batch B, first: v1 contract narrowing; owner's yes 2026-11-25)
 4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
 5. TASK-010 · BUILD · — (owner decided 2026-11-25)
 6. TASK-011 · BUILD · — (owner decided 2026-11-25)
@@ -43,6 +43,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A record whose `pr.head_sha` is not hexadecimal (`main`, or a SHA with a trailing newline) is invalid, with a plain error, instead of passing and always showing as stale.  
+**Ready:** 2026-11-25 @ ef3ca1c — hex pattern probed on a schema copy; brief example conflict found and settled by the owner (below)  
 **Source:** fixes TASK-009 (review finding, verdict *card (d)*, owner said yes at TASK-015's review stop, 2026-11-25)  
 **Questions:** none  
 **Review:** —
@@ -51,12 +52,31 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **Technical Constraints:** v1 is edited in place (same reasoning as TASK-013's SESSION_LOG entry: nothing is tagged yet). Keep the existing rule that a shorter-than-7 prefix still validates but shows as stale — only the character set narrows. One error per bad value, as TASK-013/TASK-009 established (no second keyword beside the pattern).
 
-**Work steps:**
-1. `schema/review-record.v1.json` → `properties.pr.properties.head_sha`: replace `"pattern": "\\S"` with `"pattern": "^[0-9a-fA-F]+$"`; update its `description` (hex characters only; full SHA or a prefix of at least 7; shorter shows stale). This also rejects `""` and whitespace, so blank is still covered.
+**Readiness (SPEC, 2026-11-25 @ ef3ca1c):**
+- **Premise failure found and settled.** The brief's §2.1 example has `"head_sha": "abc123…"`, ellipsis included, and §5.1 requires it to validate. TASK-001 had left out a hex pattern for exactly that reason, so a hex rule alone would turn §5.1 red. **Owner's decision (2026-11-25):** the example gets a real 40-character SHA, `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b`. BRIEF §2.1 is updated, and its `head_sha` rule now says hex only, with a revision note at the top. The steps below carry the change into the fixture and the README.
+- checked: on a copy of the current schema with `pattern: "^[0-9a-fA-F]+$"`, under Ajv2020 strict + `allErrors` (scratch probe):
+  - Valid: the new example SHA, `ABC1234`, `abc`.
+  - Invalid, with exactly one error each (`/pr/head_sha … must match pattern`): `main`, `abc1234\n`, ` abc1234`, `""`, `abc123…`.
+- checked, the uses of `abc123…`:
+  - `test/fixtures/brief-example.json:3` (must stay the brief example verbatim).
+  - `test/load-record.test.ts:54`, which expects `'abc123…'`.
+  - `test/to-check-run.test.ts:119`, whose test name mentions it. It still holds, because the new SHA differs from the test `HEAD` (`abc1234def5678…`), so the example still shows as stale.
+  - `README.md:78`.
+  - `abc123` (no ellipsis) in `test/support/build-record.ts:8` and three invalid fixtures is already hex, so no change.
+- checked: README lines 102–103 describe `head_sha`. Line 103 lists it among the "must not be blank" fields, which stays true but becomes redundant.
+- checked: the board did not read this card's paths, because the header said `Work steps`. Renamed to `Files and ordered work steps`, so the listing can tell when the card goes stale.
+
+**Files and ordered work steps:**
+1. `schema/review-record.v1.json` → `properties.pr.properties.head_sha`: replace `"pattern": "\\S"` with `"pattern": "^[0-9a-fA-F]+$"`; update its `description` (hex characters only; full SHA or a prefix of at least 7; shorter shows stale). This also rejects `""` and whitespace, so blank is still covered. Keep the words `at least 7 characters`: `test/schema.test.ts:186` checks for them.
 2. `src/core/validate-record.ts` → `describeMessage`: add a case so a failed pattern equal to that hex pattern reads `must be a hexadecimal commit SHA` (follow the `NOT_BLANK_PATTERN` constant's shape).
-3. `test/schema.test.ts`: the `/pr/head_sha` row in the blank-field table (~l.137) now expects the hex message, not `must not be blank`; add cases: `main`, `abc1234\n`, ` abc1234` rejected with one error; `ABC1234` and a 40-char SHA accepted; `abc` still accepted (stale handled elsewhere). Seen red first.
-4. `README.md` → the `head_sha` bullet in the record section: say hex characters only.
-5. `npm run build` (both bundles embed the schema).
+3. `test/fixtures/brief-example.json:3`: `head_sha` → `9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b` (the BRIEF §2.1 example verbatim). `test/load-record.test.ts:54`: expect the new SHA. `test/to-check-run.test.ts:119`: rename the test, dropping `(abc123…)`.
+4. `test/schema.test.ts`:
+   - The `/pr/head_sha` row in the blank-field table (l.137) now expects the hex message, not `must not be blank`.
+   - Add cases: `main`, `abc1234\n` and ` abc1234` rejected with one error each; `ABC1234` and a 40-char SHA accepted; `abc` still accepted (stale is handled elsewhere).
+   - The `empty head_sha` row (l.83) still rejects.
+   - Seen red first.
+5. `README.md:78`: the example's `head_sha` → the new SHA. Line 102: say hex characters only. Line 103: drop `head_sha` from the not-blank list, since the hex rule covers it.
+6. `npm run build` (both bundles embed the schema).
 
 **Acceptance Criteria:**
 - [ ] `head_sha: "main"` → neutral check, one error `/pr/head_sha must be a hexadecimal commit SHA`.
@@ -67,14 +87,15 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ---
 
-### TASK-016: Batch B — size cap, HTML escaping, fork hint (TASK-008, TASK-010, TASK-011)
+### TASK-016: Batch B — hex head_sha, size cap, HTML escaping, fork hint (TASK-017, TASK-008, TASK-010, TASK-011)
 **Status:** TODO  
 **Priority:** High  
 **Duration:** 1–1.5 days (human pace; does not size the batch)  
 **Category:** Backend  
 **Depends On:** None  
-**Summary:** One unattended BUILD of the record size cap, HTML escaping on the check page and the 403-only fork hint, reviewed and approved once at the end.  
-**Batch:** TASK-008, TASK-010, TASK-011  
+**Summary:** One unattended BUILD of the hex-only `head_sha` rule, the record size cap, HTML escaping on the check page and the 403-only fork hint, reviewed and approved once at the end.  
+**Batch:** TASK-017, TASK-008, TASK-010, TASK-011  
+**Widened:** 2026-11-25 — TASK-017 joined, first in the list, on the owner's yes. It is a v1 contract narrowing, shares only `dist/` with the other members, and keeps the batch at 4, within the cap of 5. TASK-015 is approved and committed (`ef3ca1c`), so this batch can start. Members re-checked at `ef3ca1c` (each card's `Ready:` line).  
 **Questions:** none  
 **Review:** —
 
@@ -132,7 +153,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A record file over a fixed size, or with too many schema errors, concludes `neutral` with a plain reason instead of running Node out of memory.  
-**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: memory measured, error cap found already built (below)  
+**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A (TASK-013/014/009): `load-record.ts` and `constants.ts` untouched; in `to-check-run.ts` `MAX_ERRORS` l.4, `TRUNCATED_NOTE` l.10, `tooLarge` l.163, `…and N more` l.194 (lines moved, logic unchanged); test l.108; suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: memory measured, error cap found already built (below)  
 **Source:** TASK-001 review (card c — never-block risk, reproduced by the reviewer)  
 **Questions:** none  
 **Review:** —
@@ -176,7 +197,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** Text from the record (findings, summary) shows as written on the check page, never as live HTML that can hide part of the summary.  
-**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
+**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `cell()` l.15; the three bypasses still bypass — `expectedRepo` l.59/65, `target.headSha` in the stale warning l.62, `tooLarge` l.163; TASK-013 added Ref / reason cells through `cell()` and `f.status` (enum, safe); suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
 **Source:** TASK-002 review (card d — owner decides how)  
 **Questions:** none  
 **Review:** —
@@ -220,7 +241,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Integration  
 **Depends On:** None  
 **Summary:** The "cannot write the check" warning mentions forks only when the token is read-only or the PR comes from a fork, not on a server error, bad `sha` or empty token.  
-**Ready:** 2026-11-25 @ 5ee496f — re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Octokit error status probed through `runReviewRecord` (below)  
+**Ready:** 2026-11-25 @ ef3ca1c — re-checked after batch A: `run.ts` and `action.ts` untouched; README → Forks now l.118–120, still does not quote the warning; suite 181 green. Earlier: re-checked after TASK-012 (only `dist/cli` rebuilt and two README lines added below the parts named here; suite 132 green); first stamped a747bcb: Octokit error status probed through `runReviewRecord` (below)  
 **Source:** TASK-003 review (card d — owner decides)  
 **Questions:** none  
 **Review:** —

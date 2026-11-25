@@ -22,8 +22,11 @@ Give each entry a unique id in the form `WFC-YYYYMMDD-NN` (real date + 2-digit s
 
 ## Entries (newest first)
 
-_No entries yet._
+### WFC-20261125-01 — Board listing crashes on a card whose work steps quote a bare path separator
+**Affects:** the board listing's readiness check (the part that reads the files a card's work steps name, and diffs them since the `Ready:` commit). Adapter change requested; not forked locally.
+**Change (conceptual):** When the readiness check turns a card's quoted tokens into file paths, it must drop any token that normalises to an empty path (for example a quoted lone path separator). If the diff command still fails, it should report that card as *unchecked*, naming the failure, rather than abort the whole listing.
+**Rationale:** Hit in this project. A card's step said a path is shown "with `/` separators". The quoted slash normalised to an empty pathspec, `git diff` exited 128, and the listing crashed for every card, not just that one. One card's wording should never take the board down. Rewording the card is the workaround, and it is fragile.
 
 ---
 
-_Last Updated: YYYY-MM-DD_
+_Last Updated: 2026-11-25_

@@ -34,8 +34,14 @@ Append entries chronologically before the `_Last Updated:_` line and bump that d
 
 ---
 
-_No entries yet._
+## 2026-11-25 - Finding status `fixed | carded | dropped`: edit v1 in place, no alias for `recorded`
+
+**Decision / Lesson:** The owner replaced `status: fixed | recorded` with `fixed | carded | dropped`, where `carded` requires `ref` and `dropped` requires `reason` (BRIEF revision, TASK-013). It is applied to `review-record.v1.json` itself, and `recorded` becomes invalid with no compatibility alias.
+
+**Reasoning:** Rejected a v2 schema: nothing is tagged or published yet, so no record or consumer depends on v1. A v2 now would ship a v1 that nobody should use. Rejected keeping `recorded` as a deprecated alias: the point of the change is that an unfixed finding must say where it went, and an alias reopens exactly that gap in the contract review-gate will read. After v1 is tagged, neither shortcut is available (ARCHITECT → Contract stability). Gotcha for the build: Ajv `strict` throws `strictRequired` on `then: { required: ['ref'] }` unless the `then` block also declares `properties: { ref: true }`.
+
+**Trigger criterion:** judgement call (one-way door on the public contract) + gotcha
 
 ---
 
-_Last Updated: YYYY-MM-DD_
+_Last Updated: 2026-11-25_
