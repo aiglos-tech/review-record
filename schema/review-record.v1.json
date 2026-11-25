@@ -26,9 +26,9 @@
           "minimum": 1
         },
         "head_sha": {
-          "description": "The commit reviewed: the full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's current head, shows the review as stale. Must not be blank.",
+          "description": "The commit reviewed, in hexadecimal characters only: the full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's current head, shows the review as stale. A branch name such as main is invalid.",
           "type": "string",
-          "pattern": "\\S"
+          "pattern": "^[0-9a-fA-F]+$"
         }
       }
     },

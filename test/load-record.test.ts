@@ -51,7 +51,7 @@ describe('loadRecord', () => {
     expect(result.kind).toBe('valid');
     if (result.kind !== 'valid') return;
     expect(result.raw).toBe(text);
-    expect(result.record.pr.head_sha).toBe('abc123…');
+    expect(result.record.pr.head_sha).toBe('9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b');
     expect(result.record.findings).toHaveLength(3);
   });
 

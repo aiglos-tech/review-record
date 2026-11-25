@@ -131,10 +131,33 @@ describe('schema/review-record.v1.json', () => {
     expect(validateRecord(buildRecord({ findings: [finding] })).ok).toBe(true);
   });
 
-  // TASK-009: the four required text fields reject a blank value with one
+  // TASK-017: head_sha is hex only. A branch name or a SHA with stray
+  // whitespace used to validate and then always show as stale.
+  const withHeadSha = (v: string): Record<string, unknown> => ({
+    pr: { repo: 'o/r', number: 1, head_sha: v },
+  });
+
+  it.each(['main', 'abc1234\n', ' abc1234', 'abc123…', '', '   ', ' \t\n'])(
+    'rejects head_sha %j with one "hexadecimal commit SHA" error',
+    (value) => {
+      expect(validateRecord(buildRecord(withHeadSha(value)))).toEqual({
+        ok: false,
+        errors: ['/pr/head_sha must be a hexadecimal commit SHA'],
+      });
+    },
+  );
+
+  // A shorter-than-7 prefix still validates; to-check-run shows it as stale.
+  it.each(['ABC1234', 'abc1234', '9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b', 'abc'])(
+    'accepts head_sha %j',
+    (value) => {
+      expect(validateRecord(buildRecord(withHeadSha(value))).ok).toBe(true);
+    },
+  );
+
+  // TASK-009: the other required text fields reject a blank value with one
   // error each, whether empty or whitespace only.
   it.each([
-    ['/pr/head_sha', (v: string) => ({ pr: { repo: 'o/r', number: 1, head_sha: v } })],
     ['/reviewer/name', (v: string) => ({ reviewer: { name: v, kind: 'human' } })],
     [
       '/findings/0/summary',

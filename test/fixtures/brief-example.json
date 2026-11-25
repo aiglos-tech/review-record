@@ -1,6 +1,6 @@
 {
   "schema": "review-record/v1",
-  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123…" },
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b" },
   "task_ref": "VOVO-123",
   "reviewer": { "name": "Claude Code Review", "kind": "ai", "tier": "high" },
   "rounds": 2,

@@ -75,7 +75,7 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 ```json
 {
   "schema": "review-record/v1",
-  "pr": { "repo": "owner/name", "number": 42, "head_sha": "abc123…" },
+  "pr": { "repo": "owner/name", "number": 42, "head_sha": "9f2c4e1a7b3d5f60812c3e4d5a6b7c8d9e0f1a2b" },
   "task_ref": "VOVO-123",
   "reviewer": { "name": "Claude Code Review", "kind": "ai", "tier": "high" },
   "rounds": 2,
@@ -99,8 +99,8 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
   - `ref` and `reason` must not be blank where they are required. On any other status they are ignored, whatever their value.
   - A material finding that is carded or dropped is allowed, and the check lists it with its `ref` or `reason`.
 - `task_ref` is optional. Without it, the check takes a key such as `VOVO-123` from the pull request title, when it can see the title.
-- `head_sha` is the commit that was reviewed: the full SHA, or a prefix of at least 7 characters. A shorter prefix still validates, but the review is always shown as stale.
-- `reviewer.name`, `head_sha`, a finding's `summary` and a question's `question` must not be blank: empty or whitespace only is invalid.
+- `head_sha` is the commit that was reviewed, in hexadecimal characters only: the full SHA, or a prefix of at least 7 characters. A branch name such as `main`, or a SHA with stray spaces or a newline, is invalid. A shorter prefix still validates, but the review is always shown as stale.
+- `reviewer.name`, a finding's `summary` and a question's `question` must not be blank: empty or whitespace only is invalid.
 - Unknown extra fields are allowed and ignored.
 
 ## What the check shows

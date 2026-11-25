@@ -19,6 +19,10 @@ const check = ajv.compile<ReviewRecord>(schema);
 // `must match pattern "\S"`, which a reader of the check cannot act on.
 const NOT_BLANK_PATTERN = '\\S';
 
+// The schema's pattern for pr.head_sha. A raw "must match pattern" would not
+// tell a reviewer who wrote a branch name what the field expects.
+const HEX_SHA_PATTERN = '^[0-9a-fA-F]+$';
+
 function isStringArray(value: unknown): value is ReadonlyArray<string> {
   return Array.isArray(value) && value.every((v) => typeof v === 'string');
 }
@@ -35,6 +39,9 @@ function describeMessage(error: ErrorObject): string {
   }
   if (error.keyword === 'pattern' && params['pattern'] === NOT_BLANK_PATTERN) {
     return 'must not be blank';
+  }
+  if (error.keyword === 'pattern' && params['pattern'] === HEX_SHA_PATTERN) {
+    return 'must be a hexadecimal commit SHA';
   }
   return error.message ?? 'is invalid';
 }

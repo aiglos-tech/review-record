@@ -116,7 +116,7 @@ describe('toCheckRun', () => {
     expect(run.output.summary).toContain(HEAD);
   });
 
-  it('warns that the brief example (abc123…) is stale', async () => {
+  it('warns that the brief example is stale', async () => {
     const run = toCheckRun(await load(fixtureText('brief-example.json')), TARGET);
     expect(run.output.summary).toMatch(/stale/i);
   });
