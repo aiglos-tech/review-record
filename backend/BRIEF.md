@@ -2,6 +2,7 @@
 
 > **Who this is for:** the agent that builds `review-record`. You were not in the conversation that produced this. Everything you need is here. Where this brief is silent, ask; don't guess.
 > **Source of decisions:** AI Dev Workflow master, TASK-116 (business research), TASK-118 (this design), TASK-120 (hand-off and release). Decided with the owner, Peter Agada, 2026-10-22.
+> **Revised by the owner 2026-11-25, before v1 is tagged:** finding `status` is `fixed | carded | dropped` (was `fixed | recorded`); `carded` requires `ref`, `dropped` requires `reason` (§2.1, §2.2, §5.1). Built by TASK-013.
 
 ---
 
@@ -41,7 +42,8 @@ One JSON file, `review-record.json`, written by the reviewer. Publish a JSON Sch
   "rounds": 2,
   "findings": [
     { "severity": "material", "summary": "Discount applied twice on retry", "status": "fixed" },
-    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "recorded" }
+    { "severity": "advisory", "summary": "Retry helper has no timeout", "status": "carded", "ref": "VOVO-131" },
+    { "severity": "advisory", "summary": "Rename helper for clarity", "status": "dropped", "reason": "Naming only, no behaviour change." }
   ],
   "questions": [
     { "asked_by": "peter", "question": "Why a new table instead of a column?", "answer": "History per change is needed for audits.", "answered": true }
@@ -54,7 +56,10 @@ Field rules:
 - `kind`: `human` or `ai`.
 - `tier`: free text; `high` / `medium` / `low` recommended.
 - `severity`: `material` (correctness, security, money, data integrity, a contract) or `advisory` (style, naming, minor).
-- `status`: `fixed` or `recorded`. A recorded material finding is allowed, but visible.
+- `status`: what happened to the finding — `fixed`, `carded` or `dropped`. Not fixing is allowed, but it must say where the finding went:
+  - `carded` requires `ref`: the card id or issue URL that will fix it (e.g. `VOVO-131`, `https://github.com/o/r/issues/7`).
+  - `dropped` requires `reason`: why it will not be fixed.
+  - A material finding that is carded or dropped is allowed, but visible, with its `ref` or `reason`.
 - `task_ref`: optional; the issue key or item id the PR is for. If absent, read it from the PR title.
 - `head_sha`: the commit reviewed. If it doesn't match the PR's current head, show that clearly (the review is stale).
 - Unknown extra fields: allowed, and ignored.
@@ -73,7 +78,7 @@ Behaviour:
 1. Read the file. If it's missing, publish a `neutral` check saying "No review recorded". Don't fail.
 2. Validate it against the schema. If it's invalid, publish a `neutral` check listing the errors. Don't fail.
 3. If valid, publish a **check run** named `review-record`:
-   - **`output.summary`**: a readable markdown table: reviewer and tier, rounds, findings by severity with fixed/recorded counts, questions answered out of total, stale-review warning if `head_sha` differs.
+   - **`output.summary`**: a readable markdown table: reviewer and tier, rounds, findings by severity with fixed/carded/dropped counts, each unfixed material finding with its `ref` or `reason`, questions answered out of total, stale-review warning if `head_sha` differs.
    - **`output.text`**: the full record as a fenced `json` block, unchanged.
    - Conclusion `success` when valid, otherwise `neutral`. **Never `failure`.**
 4. Needs only `checks: write` and `contents: read`.
@@ -105,7 +110,7 @@ Same code as the Action, two entry points.
 
 ## 5. Acceptance criteria (the release check uses exactly these)
 
-1. The schema file exists, is valid JSON Schema, and the example in §2.1 validates against it.
+1. The schema file exists, is valid JSON Schema, and the example in §2.1 validates against it. A `carded` finding without `ref`, a `dropped` finding without `reason`, and the old status `recorded` are each invalid.
 2. With a valid file, the Action posts a `review-record` check that concludes **success**, shows the table, and carries the record in `text`. The JSON from `text` parses and equals the input.
 3. With a **missing** file, and with an **invalid** file (errors listed), it posts a **neutral** check. Never failure.
 4. A stale `head_sha` shows a visible warning.
