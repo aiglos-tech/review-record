@@ -22,7 +22,7 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-1. TASK-012 · BUILD · — (Critical; readiness check first)
+1. TASK-014 · BUILD · your go on option (a)/(b), asked first — *placement to confirm* (filed by TASK-012's review)
 2. TASK-013 · BUILD · — (Critical; schema change before v1 is tagged)
 3. TASK-009 · BUILD · — (after TASK-013: same schema and fixtures)
 4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
@@ -35,6 +35,30 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ## TODO
+
+### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
+**Status:** TODO  
+**Priority:** High  
+**Duration:** 2–3 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** A token typed anywhere in `review-record publish` (as `<file>`, `--title` or `--sha`, in any format) is never published in the check or echoed, and publish works without a home folder.  
+**Source:** TASK-012 review (card c — security; loop rule ended the review)  
+**Questions:** none  
+**Review:** —
+
+**Description:** TASK-012 refuses a `<file>` that looks like a *prefixed* GitHub token. The guard is a pattern list, and round 2 found shapes it misses: a pre-2021 classic token (40 hex characters, no prefix), and a prefixed token inside other text (`token=ghp_…`, `Bearer ghp_…`). Typed as `<file>`, the file is not found, and the core publishes "No review record was found at <value>." in a public check. Adding patterns does not converge. **Owner decision first — options:** (a) **recommended:** `publish` refuses a missing file (exit 1, `file not found: <shown path>`, nothing posted). Then a typed `<file>` reaches the check only when it names a real file, so no token shape matters. Cost: the CLI no longer posts the neutral "no record" check the Action posts — BRIEF §5.6 says the CLI publishes "the same check", so the README and §5.6's wording need the owner's go. (b) Keep the parity and widen the guard: search for a prefixed token anywhere in the value, plus `^[0-9a-f]{40}$`. Cheap, but it stays a blocklist. **Folds (TASK-012 review):** `--title` is published as the task fallback and `--sha` is sent to the API, and neither is checked for a token shape → apply `looksLikeToken` to every string option (refuse, exit 2, not echoed). `homedir()` in `src/bin/cli.ts` throws when there is no HOME and no passwd entry (a container run with an arbitrary `--user`) → catch it and treat it as "no home", which makes `findRepoRoot` find no repo and show the file name only.
+
+**Technical Constraints:** high tier (token handling). The core stays path-agnostic (Critical Rule 4); every check lives in `src/cli.ts`. Rebuild `dist/cli`; `dist/action` must stay byte-identical.
+
+**Acceptance Criteria:**
+- [ ] The owner's option recorded on this card.
+- [ ] (a) `publish missing.json …` → exit 1, zero `createClient` calls; or (b) `publish 0123…(40 hex)` and `publish token=ghp_<36>` → exit 2, not echoed. Test seen red first.
+- [ ] `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`. Test seen red first.
+- [ ] `findRepoRoot` wiring survives a throwing `homedir()` → the file name is shown. Test seen red first (extract the bin wiring into `src/cli.ts` if needed, so the throw can be injected).
+- [ ] README CLI section matches.
+
+**References:** TASK-012 `Review:` line; `src/cli.ts` `TOKEN_SHAPE`, `looksLikeToken`, `publish`, `runCli`; `src/bin/cli.ts` `repoRootOf` wiring.
 
 ### TASK-013: Finding status says what happened — `fixed | carded | dropped`
 **Status:** TODO  
@@ -104,6 +128,10 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **Fold (TASK-002 review):** include one finding whose `summary` contains `\|`, and check on the real check page that its table cell renders whole. Record what GitHub does.
 
+**Fold (TASK-010 readiness, 2026-11-25):** include one finding whose summary is `Missing alt on <img>` and check the page shows the text literally, with every row after it visible.
+
+**Readiness (SPEC, 2026-11-25):** not checked. Every step is the owner's (repo creation, settings, pushes), and the account name is still open. after TASK-013: the valid record in step 3 must use `fixed | carded | dropped` with `ref` and `reason`. Print it from `test/fixtures/brief-example.json` with `head_sha` set to the PR head. Run this card last, on the finished code (Plan).
+
 **Acceptance Criteria:**
 - [ ] Success, stale-warning and both neutral outcomes seen on a real private PR. URLs recorded here (§5.9).
 - [ ] The job never shows as failed in any run.
@@ -120,6 +148,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A record file over a fixed size, or with too many schema errors, concludes `neutral` with a plain reason instead of running Node out of memory.  
+**Ready:** 2026-11-25 @ a747bcb — memory measured, error cap found already built (below)  
 **Source:** TASK-001 review (card c — never-block risk, reproduced by the reviewer)  
 **Questions:** none  
 **Review:** —
@@ -137,6 +166,23 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **References:** TASK-001 / TASK-002 `Review:` lines; `backend/batches/TASK-007.md` (local).
 
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: `loadRecord` on an invalid record of 480 KB (8,192 bad findings, 24,584 errors) → heap +7 MB, 15 ms; on 1.9 MB (98,312 errors) → +27 MB, 55 ms — `node --expose-gc --import tsx`, scratch probe. The reviewer's 379 MB was **not** reproduced with this shape (the shape it used isn't on record); the 256 KB cap bounds the work either way.
+- checked: the error-list cap already exists — `MAX_ERRORS = 50` (`src/core/to-check-run.ts:4`), `- …and N more` (line 178), tested (`test/to-check-run.test.ts:106`). AC 2 needs no new code; confirm the test and tick it.
+- checked: `TRUNCATED_NOTE` (`to-check-run.ts:10`) always says "the full record is in the check's details", but `validText` replaces the embed with the too-large note whenever the body is over 60,000 characters, so the note is wrong exactly when the table is long enough to truncate.
+- Decided here (cheap to undo): the size check lives in the **core** (`loadRecord`, after the read and before `JSON.parse`), so both entry points get it with no new collaborator, and a file over the cap is `invalid` with a plain error, not a new `LoadResult` kind (no type ripple). Accepted residual: a file over the cap is still read whole before it is refused; one over Node's string limit (~512 MB) makes `readFile` throw, which `loadRecord` already turns into `invalid` — untested (a 512 MB fixture is not worth it).
+
+**Files and ordered work steps:**
+1. `src/core/constants.ts`: `export const MAX_RECORD_BYTES = 262_144;` with a *why* comment: about 5× a very large real record, and it bounds Ajv's `allErrors` work.
+2. `src/core/load-record.ts` (after line 22): `Buffer.byteLength(raw, 'utf8') > MAX_RECORD_BYTES` → `{ kind: 'invalid', path, errors: [`file is ${kb} KB, over the 256 KB limit for a review record`] }`.
+3. `src/core/to-check-run.ts`: in the `valid` branch, compute `text` before the summary and pass `embedded: boolean` (whether `text` holds the fenced record) into `validSummary`. The truncation note then reads either the current wording, or `Table truncated — the record is too large to embed; read <path> at <headSha>.` through `cell()`.
+4. Tests first, seen red:
+   - `test/load-record.test.ts`: a file of 256 KB + 1 byte → `invalid` with `256 KB` in the error; exactly 256 KB → parsed normally.
+   - `test/to-check-run.test.ts`: a record that truncates the table and is too large to embed → the note names the path, not "details"; one that truncates but still embeds → the current wording.
+   - `test/never-fail.test.ts`: add the over-cap case.
+5. `npm run build`, then commit `dist/action/index.js` and `dist/cli/index.js`.
+- Not structural: the work stays inside the core box.
+
 ---
 
 ### TASK-009: Schema strictness before v1 ships
@@ -146,6 +192,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** TASK-013  
 **Summary:** Decide and apply, before release, whether required text fields reject whitespace only, and make enum/const errors name the allowed values.  
+**Ready:** 2026-11-25 @ a747bcb — Ajv error params probed; rests on TASK-013 (`after TASK-013` below)  
 **Source:** TASK-001 review (card d — owner decides; one-way door after release), TASK-005 review (fold)  
 **Questions:** none  
 **Review:** —
@@ -163,6 +210,27 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **References:** TASK-001, TASK-005 `Review:` lines; ARCHITECT.md → Contract stability.
 
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: today `validateRecord` accepts `reviewer.name: " "`, and reports `/schema must be equal to constant` and `/reviewer/kind must be equal to one of the allowed values`, naming neither value — scratch probe.
+- checked: Ajv 8 puts the values on the error. `enum` → `params.allowedValues` (array); `const` → `params.allowedValue`; `pattern: "\\S"` → message `must match pattern "\S"`, `params.pattern: "\\S"`. Strict mode accepts `pattern` next to `minLength` — scratch probe.
+- checked: the four `minLength: 1` sites are `pr.head_sha` (schema ~line 28), `reviewer.name` (~44), `findings[].summary` (~75) and `questions[].question` (~98).
+- after TASK-013: line numbers move, and `findings` gains `ref` and `reason` (already `\S`) and the `allOf` block. `describeError` sits behind TASK-013's `if`-error filter. Re-read the schema and `validate-record.ts` before editing.
+
+**Files and ordered work steps:**
+1. `schema/review-record.v1.json`: add `"pattern": "\\S"` to the four fields above. Extend the `pr.head_sha` description with the stale rule the code uses: "The full SHA, or a prefix of at least 7 characters. A shorter prefix, or one that does not match the pull request's head, shows the review as stale" (mirrors `README.md`).
+2. `src/core/validate-record.ts` `describeError` (line 18):
+   - `enum` → `${path} must be one of: ${allowedValues.join(', ')}`.
+   - `const` → `${path} must be "${allowedValue}"`.
+   - `pattern` with `params.pattern === '\\S'` → `${path} must not be blank`.
+   - Anything else stays as it is. Narrow `params` with type guards, no `any`.
+3. Tests first, seen red, in `test/schema.test.ts`:
+   - Each of the four fields set to `"   "` → `ok: false`, error `<path> must not be blank`.
+   - `kind: "bot"` → `/reviewer/kind must be one of: human, ai`.
+   - `schema: "v0"` → `/schema must be "review-record/v1"`.
+   - `brief-example.json` still `ok: true`.
+4. `npm run build`, then commit both `dist/` bundles (both embed the schema).
+- Not structural: the work stays inside the core box.
+
 ---
 
 ### TASK-010: Neutralise HTML in record text on the check page
@@ -172,6 +240,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** Text from the record (findings, summary) shows as written on the check page, never as live HTML that can hide part of the summary.  
+**Ready:** 2026-11-25 @ a747bcb — every summary/text interpolation listed (below); GitHub's rendering left to TASK-006  
 **Source:** TASK-002 review (card d — owner decides how)  
 **Questions:** none  
 **Review:** —
@@ -186,6 +255,26 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **References:** TASK-002 `Review:` line.
 
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: every reviewer-written string reaches the summary through `cell()` (`src/core/to-check-run.ts:15`): reviewer, tier, task, `recorded_at`, finding summaries, head SHA, repo, the paths in the missing and invalid summaries, and each invalid-record error. Node 24's `JSON.parse` errors quote a snippet of the file, so they carry record text too. So escaping inside `cell()` covers all of them.
+- checked: three interpolations bypass `cell()` and hold text that is not GitHub's own:
+  - `expectedRepo` in the repo-mismatch warning (line 46). The CLI's `--repo` pattern `[^/\s]+` lets `<` and `>` through.
+  - `target.headSha` in the stale warning (line 51). The CLI's `--sha` is free text.
+  - `path` and `headSha` in `tooLarge` (line 148), which lands in `output.text`. GitHub renders that as Markdown too.
+- Untested here: how GitHub's check page treats `&lt;` inside a table cell. Standard Markdown shows `<`. Folded onto TASK-006, which checks it on the real page.
+- after TASK-013: the new `ref` and `reason` cells go through `cell()`, so they are covered. after TASK-008: the new truncation note's path goes through `cell()`.
+
+**Files and ordered work steps:**
+1. `src/core/to-check-run.ts` `cell()`: flatten line breaks, clip to `MAX_CELL`, **then** escape `&` → `&amp;` (first), `<` → `&lt;`, `>` → `&gt;`, then `|` → `\|`. The clip goes first so a cut can never fall inside an entity. Update the comment's *why*: HTML in a reviewer's text would render, and could swallow the rest of the summary.
+2. Route `expectedRepo`, `target.headSha` (stale warning) and `tooLarge`'s `path` and `headSha` through `cell()`.
+3. Tests first, seen red, in `test/to-check-run.test.ts`:
+   - A record whose finding summary is `Missing alt on <img src=x onerror=alert(1)>`, whose reviewer name contains `<details>`, and with a second finding after it → the summary holds no raw `<` from the record, `&lt;img` is present, and both finding rows are present.
+   - A `target` with repo `<b>x</b>` → escaped in the mismatch warning.
+   - A finding with `&amp;` already in it → shown as `&amp;amp;`, so the text displays exactly as written.
+   - The existing `|` / newline / backtick test still passes.
+4. `npm run build`, then commit both `dist/` bundles.
+- Not structural.
+
 ---
 
 ### TASK-011: Show the fork hint only when the cause is a fork
@@ -195,6 +284,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Integration  
 **Depends On:** None  
 **Summary:** The "cannot write the check" warning mentions forks only when the token is read-only or the PR comes from a fork, not on a server error, bad `sha` or empty token.  
+**Ready:** 2026-11-25 @ a747bcb — Octokit error status probed through `runReviewRecord` (below)  
 **Source:** TASK-003 review (card d — owner decides)  
 **Questions:** none  
 **Review:** —
@@ -209,34 +299,30 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **References:** TASK-003 `Review:` line.
 
----
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: `createChecksClient` with a fetch stub returning 403 `Resource not accessible by integration`, 422 `No commit found for SHA` or 500 throws an Octokit `HttpError` with a numeric `.status` (403/422/500). It reaches `runReviewRecord`'s catch, and today only `error` (the message) survives — `RunResult` keys are `conclusion,published,error`. Scratch probe.
+- checked: a client that cannot be built (empty token) throws a plain `Error` with no `status` → no hint, as decided.
+- checked: the existing test "warns with the fork hint…" (`test/action.test.ts:121`) throws a plain `Error('Resource not accessible by integration')` with no `status`. Under this card it must throw an error carrying `status: 403`, or it goes red for the wrong reason.
 
-### TASK-012: CLI publish: no local path or secret in the public check
-**Status:** TODO  
-**Priority:** Critical  
-**Duration:** 2–4 hours  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** `review-record publish` never puts a local folder path or a token-like argument into the public check.  
-**Source:** TASK-004 review (card c — security; loop rule ended the review), TASK-005 review (fold)  
-**Questions:** none  
-**Review:** —
-
-**Description:** Two leaks remain in `src/cli.ts` `publish`: (1) if the file exists but cannot be read, Node's EACCES message names its full local path and the core prints it in the summary; (2) a token typed where `<file>` goes is published as the path ("No review record was found at ghs_…"). Fix the whole shape at once: inject `cwd` and show the path relative to the repo root; scrub read-error messages of local paths; refuse a positional that looks like a token (exit 2, not echoed). **Folds (TASK-004 review):** an empty `<file>` is published as `.`; an absolute path inside the repo shows as the bare file name; a relative path run from outside the repo root still shows local folders; the test "keeps a repo-relative path…" cannot fail because a valid record never shows its path — make it a missing/invalid record. **Fold (TASK-005 review):** README says `publish` posts "the same check the Action would" — for an absolute path the too-large note then names the wrong file; align README once fixed.
-
-**Technical Constraints:** high tier (token handling). The core stays path-agnostic; shaping is the CLI entry's job (`CLAUDE.md` → Critical Rule 4). Rebuild `dist/cli`.
-
-**Acceptance Criteria:**
-- [ ] EACCES on a file → summary has no absolute path; test seen red first.
-- [ ] `publish ghs_xxx…` → exit 2, nothing posted, token not echoed; test seen red first.
-- [ ] Each fold case covered by a test that can fail.
-- [ ] README `publish` text matches.
-
-**References:** TASK-004, TASK-005 `Review:` lines.
+**Files and ordered work steps:**
+1. `src/core/run.ts`: `RunResult` gains `readonly status?: number` (the HTTP status of a failed write, when the client gave one). In the catch, read it with a duck-typed guard (`typeof error === 'object' && error !== null && 'status' in error && typeof error.status === 'number'`) and spread it in only when present. The core keeps no Octokit import (SYSTEM_MAP → github client ↔ core seam).
+2. `src/action.ts`:
+   - line 71: append `FORK_HINT` only when `result.status === 403`.
+   - line 75 (the outer catch, nothing was written): drop the hint. That path is an unexpected error, never a read-only token.
+3. Tests first, seen red, in `test/action.test.ts`:
+   - A client rejecting with `Object.assign(new Error('Resource not accessible by integration'), { status: 403 })` → the hint is present.
+   - `status: 500`, `status: 422` and `createClientThrows` → the warning has no `fork` and no `README`.
+   - `test/run.test.ts`: `status` is passed through on 403, and absent for a plain `Error`.
+   - `never-fail` stays green.
+4. `npm run build`, then commit both `dist/` bundles. The CLI imports `run.ts`, so `dist/cli` changes too.
+- `README.md` → Forks (line 114) does not quote the warning, so no README change.
+- Not structural: one field added inside the core's result, and the seam is untouched.
 
 ---
+
 
 ## IN_PROGRESS
+
 
 ## BLOCKED
 
@@ -245,6 +331,65 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-012: CLI publish: no local path or secret in the public check
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** Critical  
+**Duration:** 2–4 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** `review-record publish` never puts a local folder path or a token-like argument into the public check.  
+**Ready:** 2026-11-25 @ a747bcb — leaks reproduced, Node's error text read, test suite green at HEAD (below)  
+**Source:** TASK-004 review (card c — security; loop rule ended the review), TASK-005 review (fold)  
+**Questions:** none  
+**Review:** `/code-review` (high) — 7 material / 7 advisory, 2 rounds. Round 1 fixed: a read error scrubbed twice (`backend/backend/…` from a subfolder), a home-folder dotfiles `.git` taken as the repo root, a token with stray whitespace slipping the guard, a token echoed in the unknown-command and `--repo` errors, `let` in the root walk. Round 2 ended by the loop rule (findings on round 1's fixes, or the token-shape finding again at new sites); verdicts at the review stop.
+
+**Description:** Two leaks remain in `src/cli.ts` `publish`: (1) if the file exists but cannot be read, Node's EACCES message names its full local path and the core prints it in the summary; (2) a token typed where `<file>` goes is published as the path ("No review record was found at ghs_…"). Fix the whole shape at once: inject `cwd` and show the path relative to the repo root; scrub read-error messages of local paths; refuse a positional that looks like a token (exit 2, not echoed). **Folds (TASK-004 review):** an empty `<file>` is published as `.`; an absolute path inside the repo shows as the bare file name; a relative path run from outside the repo root still shows local folders; the test "keeps a repo-relative path…" cannot fail because a valid record never shows its path — make it a missing/invalid record. **Fold (TASK-005 review):** README says `publish` posts "the same check the Action would" — for an absolute path the too-large note then names the wrong file; align README once fixed.
+
+**Technical Constraints:** high tier (token handling). The core stays path-agnostic; shaping is the CLI entry's job (`CLAUDE.md` → Critical Rule 4). Rebuild `dist/cli`.
+
+**Acceptance Criteria:**
+- [x] EACCES on a file → summary has no absolute path; test seen red first.
+- [x] `publish ghs_xxx…` → exit 2, nothing posted, token not echoed; test seen red first.
+- [x] Each fold case covered by a test that can fail.
+- [x] README `publish` text matches.
+
+**References:** TASK-004, TASK-005 `Review:` lines.
+
+**Readiness (SPEC, 2026-11-25 @ a747bcb):**
+- checked: suite green at HEAD — `npx vitest run`, 113 passed.
+- checked: Node's read-error text carries the path **as passed**: `EACCES: permission denied, open '/abs/…/locked.json'` for an absolute path, `open 'locked.json'` for a relative one; `EISDIR: illegal operation on a directory, read` carries none — scratch probe on a `chmod 000` file and a directory.
+- checked: the leak is real — in `publish` the bound reader (`src/cli.ts:102`) reads the real `file`, so its EACCES message names it even though the core is given `displayPath(file)`; `validate` on the same file prints the absolute path (local stderr, not public — out of scope).
+- checked: `validate ghs_<36 chars>` → `file not found: ghs_…` (token echoed), and `validate ''` → `file not found: ` exit 1, because `src/cli.ts:141` tests `file === undefined` only.
+- checked: the test "keeps a repo-relative path as typed…" (`test/cli.test.ts:207`) cannot fail — it uses a **valid** record, whose summary never shows the path.
+- Decided here (cheap to undo): **display = path relative to the repo root**, where the root is the nearest ancestor of the file holding a .git entry (a directory, or a file in a worktree); no root found → file name only. This replaces `displayPath`'s cwd-relative rule and covers both folds (absolute in-repo path; relative path run from outside the root). A token-shaped `<file>` is refused for **both** commands (validate echoes it to the terminal or a CI log too).
+
+**Files and ordered work steps:**
+1. `src/cli.ts`:
+   - `CliDeps` (line 7) gains `readonly cwd: string` and `readonly repoRootOf: (absPath: string) => string | undefined`.
+   - `displayPath(file)` (lines 73–81) → `displayPath(file, deps)`: `abs = resolve(deps.cwd, file)`; `root = deps.repoRootOf(abs)`; inside `root` → `relative(root, abs)` with forward-slash separators; otherwise `basename(abs)`.
+   - The bound reader in `publish` (line 102): catch, and rethrow `new Error(message)` with every occurrence of `file` and of `abs` replaced by the display path, so a read error names only the repo-relative path.
+   - `runCli` (line 141): `file === undefined || file === ''` → usage error (exit 2).
+   - Before dispatch: `<file>` matching `TOKEN_SHAPE = /^(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})$/` → usage error `the <file> argument looks like a GitHub token — pass it through GITHUB_TOKEN`; not echoed, exit 2, no client built.
+2. `src/bin/cli.ts`: pass `cwd: process.cwd()` and `repoRootOf`, which walks up from `dirname(abs)` with `existsSync(join(dir, '.git'))` and returns `undefined` at the filesystem root. Building it here keeps the core free of file access (SYSTEM_MAP → core ↔ file system).
+3. Tests first, seen red, in `test/cli.test.ts`. `fakeCli` gains `cwd: '/home/alice/work/app'` and a `repoRootOf` that returns that path for anything under it.
+   - A reader that rejects with `EACCES: permission denied, open '/home/alice/work/app/r.json'` → the published summary contains `r.json` and not `/home/alice`.
+   - An absolute in-repo path `/home/alice/work/app/reviews/r.json` → shown as `reviews/r.json`.
+   - `cwd: '/home/alice'` with `work/app/reviews/r.json` → shown as `reviews/r.json`.
+   - A path with no repo root above it → file name only.
+   - `''` as `<file>` → exit 2.
+   - `validate ghs_<36 chars>` and `publish ghs_<36 chars> …` → exit 2, zero `createClient` calls, the token in neither `out` nor `err`.
+   - Rewrite line 207 to use a **missing** record, so the path is actually shown, and keep the equality with `runAction` for `reviews/r.json`.
+4. `README.md` (CLI section, ~line 188): say that the check shows the record's path relative to the repository root, and that a token typed as `<file>` is refused.
+5. `npm run build`, then commit `dist/cli/index.js`. `dist/action` must stay byte-identical, since the core is untouched.
+- Not structural: the work stays inside the cli entry box, with no new edge.
+- **Corrected in BUILD (2026-11-25):** the root walk is `findRepoRoot(absPath, { exists, home })`, exported from `src/cli.ts` so it is unit-tested; the bin only wires `existsSync` and `homedir()`. It also stops at the home folder: a dotfiles `.git` there would otherwise publish folder names (review round 1). The read-error scrub is one regex pass, since the shown path can contain the typed one.
+- Untested here: the .git walk on a real worktree. Unit tests use the fake; one manual run inside this repo at the review stop covers it.
+- **Review-stop check (2026-11-25), passed:** the built code run in this repo — from `backend/`, `../reviews/r.json` shown as `reviews/r.json`; from `/home/ag24`, `workspace/review-record/reviews/r.json` shown as `reviews/r.json`; a `chmod 000` file outside any repo → `open 'x.json'`; `validate ghs_<36>` and `validate ''` → exit 2, token not printed. `dist/action/index.js` byte-identical.
+- **Verdicts filed at approve:** card → TASK-014 (with two folds). Dropped: symlinked home plus a dotfiles `.git` (two unusual setups together; folder names are not a secret); a submodule record shown relative to the submodule (hypothetical setup); no test where the inside-repo check is false (advisory); the redundant `dir === home` clause (cosmetic).
+
+---
 
 ### TASK-007: Batch — v1 code and README (TASK-001 → TASK-005)
 **Status:** COMPLETED  

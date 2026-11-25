@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { runAction } from '../src/action.js';
-import { runCli, type CliDeps } from '../src/cli.js';
+import { findRepoRoot, runCli, type CliDeps } from '../src/cli.js';
 import type { ChecksClient } from '../src/github/checks-client.js';
 import type { CheckRunOutput } from '../src/types.js';
 import { buildRecord } from './support/build-record.js';
@@ -23,7 +23,14 @@ type FakeCliOptions = {
   readonly files?: Readonly<Record<string, string>>;
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly client?: ChecksClient;
+  readonly readFile?: CliDeps['readFile'];
+  readonly cwd?: string;
 };
+
+// The fake machine: the user works in a repo at REPO_ROOT, under a home folder
+// whose name must never reach the public check.
+const REPO_ROOT = '/home/alice/work/app';
+const LONG_TOKEN = `ghs_${'a1B2c3D4e5'.repeat(3)}xyz789`;
 
 function fakeCli(options: FakeCliOptions = {}): FakeCli {
   const out: string[] = [];
@@ -43,7 +50,9 @@ function fakeCli(options: FakeCliOptions = {}): FakeCli {
     published,
     tokens,
     deps: {
-      readFile: async (path) => files[path],
+      readFile: options.readFile ?? (async (path) => files[path]),
+      cwd: options.cwd ?? REPO_ROOT,
+      repoRootOf: (abs) => (abs.startsWith(`${REPO_ROOT}/`) ? REPO_ROOT : undefined),
       createClient: (token) => {
         tokens.push(token);
         return client;
@@ -96,6 +105,12 @@ describe('runCli validate', () => {
     const cli = fakeCli();
 
     await expect(runCli(['validate'], cli.deps)).resolves.toBe(2);
+  });
+
+  it('is a usage error with an empty file', async () => {
+    const cli = fakeCli();
+
+    await expect(runCli(['validate', ''], cli.deps)).resolves.toBe(2);
   });
 });
 
@@ -205,13 +220,102 @@ describe('runCli publish', () => {
   });
 
   it('keeps a repo-relative path as typed, so the payload matches the Action', async () => {
-    const cli = fakeCli({ files: { './reviews/r.json': VALID }, env: { GITHUB_TOKEN: TOKEN } });
-    const action = fakeAction({ inputs: { token: TOKEN, path: 'reviews/r.json', sha: HEAD }, file: VALID });
+    // A missing record, because only a missing or invalid record shows its path.
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
+    const action = fakeAction({ inputs: { token: TOKEN, path: 'reviews/r.json', sha: HEAD }, file: undefined });
 
     await runCli(['publish', './reviews/r.json', '--repo', 'owner/name', '--sha', HEAD], cli.deps);
     await runAction(action.deps);
 
+    expect(cli.published[0]?.run.output.summary).toContain('reviews/r.json');
     expect(cli.published[0]).toEqual(action.published[0]);
+  });
+
+  it('never puts the local path from a read error in the public check', async () => {
+    const cli = fakeCli({
+      env: { GITHUB_TOKEN: TOKEN },
+      readFile: async () => {
+        throw new Error(`EACCES: permission denied, open '${REPO_ROOT}/r.json'`);
+      },
+    });
+
+    await expect(runCli(['publish', `${REPO_ROOT}/r.json`, '--repo', 'owner/name', '--sha', HEAD], cli.deps)).resolves.toBe(0);
+
+    const summary = cli.published[0]?.run.output.summary ?? '';
+    expect(summary).toContain('EACCES');
+    expect(summary).toContain("'r.json'");
+    expect(summary).not.toContain('/home/alice');
+  });
+
+  it('scrubs a read error that names the path as typed from outside the repo root', async () => {
+    const cli = fakeCli({
+      env: { GITHUB_TOKEN: TOKEN },
+      cwd: '/home/alice',
+      readFile: async (path) => {
+        throw new Error(`EACCES: permission denied, open '${path}'`);
+      },
+    });
+
+    await runCli(['publish', 'work/app/reviews/r.json', '--repo', 'owner/name', '--sha', HEAD], cli.deps);
+
+    const summary = cli.published[0]?.run.output.summary ?? '';
+    expect(summary).toContain("'reviews/r.json'");
+    expect(summary).not.toContain('work/app');
+  });
+
+  it('scrubs a read error once, run from a subfolder of the repo', async () => {
+    const cli = fakeCli({
+      env: { GITHUB_TOKEN: TOKEN },
+      cwd: `${REPO_ROOT}/backend`,
+      readFile: async (path) => {
+        throw new Error(`EACCES: permission denied, open '${path}'`);
+      },
+    });
+
+    await runCli(['publish', 'reviews/r.json', '--repo', 'owner/name', '--sha', HEAD], cli.deps);
+
+    expect(cli.published[0]?.run.output.summary).toContain("open 'backend/reviews/r.json'");
+  });
+
+  it.each([
+    ['an absolute path inside the repo', REPO_ROOT, `${REPO_ROOT}/reviews/r.json`, 'reviews/r.json'],
+    ['a relative path run from above the repo root', '/home/alice', 'work/app/reviews/r.json', 'reviews/r.json'],
+    ['a path with no repo root above it', '/home/alice', '/tmp/scratch/r.json', 'r.json'],
+  ] as const)('shows %s relative to the repo root', async (_name, cwd, file, shown) => {
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN }, cwd });
+
+    await runCli(['publish', file, '--repo', 'owner/name', '--sha', HEAD], cli.deps);
+
+    const summary = cli.published[0]?.run.output.summary ?? '';
+    expect(summary).toContain(`No review record was found at ${shown}.`);
+    expect(summary).not.toContain('alice');
+    expect(summary).not.toContain('/tmp');
+  });
+
+  it.each([
+    ['publish', ['publish', LONG_TOKEN, '--repo', 'owner/name', '--sha', HEAD]],
+    ['validate', ['validate', LONG_TOKEN]],
+    ['publish, a fine-grained token', ['publish', `github_pat_${'x9'.repeat(20)}`, '--repo', 'owner/name', '--sha', HEAD]],
+    ['publish, a token pasted with spaces', ['publish', ` ${LONG_TOKEN}\r`, '--repo', 'owner/name', '--sha', HEAD]],
+  ] as const)('%s: a token typed as <file> exits 2, posts nothing and is not echoed', async (_name, argv) => {
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
+
+    await expect(runCli(argv, cli.deps)).resolves.toBe(2);
+
+    expect(cli.tokens).toEqual([]);
+    expect(cli.published).toEqual([]);
+    expect([...cli.out, ...cli.err].join('\n')).not.toContain(argv[1].trim());
+  });
+
+  it.each([
+    ['as the command', [LONG_TOKEN, 'publish', 'r.json']],
+    ['as --repo', ['publish', 'r.json', '--repo', LONG_TOKEN, '--sha', HEAD]],
+  ] as const)('a token typed %s is not echoed in the usage error', async (_name, argv) => {
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
+
+    await expect(runCli(argv, cli.deps)).resolves.toBe(2);
+
+    expect([...cli.out, ...cli.err].join('\n')).not.toContain(LONG_TOKEN);
   });
 
   it('never echoes a stray argument, which may be a token typed without --token', async () => {
@@ -230,6 +334,7 @@ describe('runCli publish', () => {
     ['a malformed --repo', ['publish', 'r.json', '--repo', 'owner', '--sha', HEAD], { GITHUB_TOKEN: TOKEN }],
     ['a --repo with three parts', ['publish', 'r.json', '--repo', 'a/b/c', '--sha', HEAD], { GITHUB_TOKEN: TOKEN }],
     ['no file', ['publish', '--repo', 'owner/name', '--sha', HEAD], { GITHUB_TOKEN: TOKEN }],
+    ['an empty file', ['publish', '', '--repo', 'owner/name', '--sha', HEAD], { GITHUB_TOKEN: TOKEN }],
     ['an unknown flag', [...args, '--nope'], { GITHUB_TOKEN: TOKEN }],
   ] as const)('%s: exits 2 with no client call', async (_name, argv, env) => {
     const cli = fakeCli({ files: { 'r.json': VALID }, env });
@@ -239,6 +344,35 @@ describe('runCli publish', () => {
     expect(cli.tokens).toEqual([]);
     expect(cli.published).toEqual([]);
     expect(cli.err.join('\n')).not.toBe('');
+  });
+});
+
+describe('findRepoRoot', () => {
+  const on = (gitDirs: ReadonlyArray<string>) => ({
+    exists: (path: string) => gitDirs.includes(path),
+    home: '/home/alice',
+  });
+
+  it('finds the nearest folder with a .git entry', () => {
+    expect(findRepoRoot('/home/alice/work/app/reviews/r.json', on(['/home/alice/work/app/.git']))).toBe('/home/alice/work/app');
+  });
+
+  it('prefers the nearest repo over one further up', () => {
+    const fs = on(['/home/alice/work/.git', '/home/alice/work/app/.git']);
+    expect(findRepoRoot('/home/alice/work/app/r.json', fs)).toBe('/home/alice/work/app');
+  });
+
+  it('ignores a dotfiles repo in the home folder', () => {
+    expect(findRepoRoot('/home/alice/clients/acme/r.json', on(['/home/alice/.git']))).toBeUndefined();
+  });
+
+  it('ignores a .git above the home folder', () => {
+    expect(findRepoRoot('/home/alice/notes/r.json', on(['/.git']))).toBeUndefined();
+  });
+
+  it('stops at the filesystem root outside the home folder', () => {
+    expect(findRepoRoot('/tmp/scratch/r.json', on([]))).toBeUndefined();
+    expect(findRepoRoot('/srv/app/r.json', on(['/srv/app/.git']))).toBe('/srv/app');
   });
 });
 

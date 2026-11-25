@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { runCli } from '../cli.js';
+import { homedir } from 'node:os';
+import { findRepoRoot, runCli } from '../cli.js';
 import { createChecksClient } from '../github/checks-client.js';
 
 // Same rule as the Action's bin: a missing record is an outcome, not an error,
@@ -22,4 +24,7 @@ process.exitCode = await runCli(process.argv.slice(2), {
   env: process.env,
   out: (s) => process.stdout.write(`${s}\n`),
   err: (s) => process.stderr.write(`${s}\n`),
+  cwd: process.cwd(),
+  // Built here, not in runCli, so only the bin touches the disk.
+  repoRootOf: (abs) => findRepoRoot(abs, { exists: existsSync, home: homedir() }),
 });

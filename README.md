@@ -186,6 +186,8 @@ review-record publish <file> --repo <owner/name> --sha <sha> [--title <pr title>
 
 - `validate` checks a record against the schema. It prints `valid` and exits 0, or prints each error and exits 1. A missing file also exits 1, with `file not found`.
 - `publish` posts the same `review-record` check the Action would, on the commit you name, and prints `published the <conclusion> check: <url>`. Like the Action, it publishes a missing or invalid record as a `neutral` check, so it exits 0 then too. It exits 1 if the check was not published, and 2 for a usage error (for example a missing `--repo`, `--sha` or token).
+- The check shows the record's path relative to the root of the repository it sits in, as the Action does, wherever you run the command from. A file outside any repository is shown by its name only. Your local folders never reach the check.
+- A GitHub token typed where `<file>` goes is refused with exit 2, and is not printed.
 - The token is read from `GITHUB_TOKEN`. Prefer it over `--token`, which stays in your shell history. It needs `checks: write` on the repository.
 - `--title` gives the pull request title, used to find the task key when the record has no `task_ref`.
 
