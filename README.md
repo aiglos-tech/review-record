@@ -70,7 +70,7 @@ The Action runs on Node 24 and needs only `checks: write` and `contents: read`. 
 
 ## The record
 
-One JSON file, checked against the schema [`schema/review-record.v1.json`](schema/review-record.v1.json) (JSON Schema draft 2020-12). The schema is the contract.
+One JSON file, checked against the schema [`schema/review-record.v1.json`](schema/review-record.v1.json) (JSON Schema draft 2020-12). The schema is the contract. Its `$id` is `https://raw.githubusercontent.com/aiglos-tech/review-record/main/schema/review-record.v1.json`, where it is served once the repository is public. The file name carries the major version, so the URL holds for all of v1.
 
 ```json
 {
@@ -101,6 +101,7 @@ One JSON file, checked against the schema [`schema/review-record.v1.json`](schem
 - `task_ref` is optional. Without it, the check takes a key such as `VOVO-123` from the pull request title, when it can see the title.
 - `head_sha` is the commit that was reviewed, in hexadecimal characters only: the full SHA, or a prefix of at least 7 characters. A branch name such as `main`, or a SHA with stray spaces or a newline, is invalid. A shorter prefix still validates, but the review is always shown as stale.
 - `reviewer.name`, a finding's `summary` and a question's `question` must not be blank: empty or whitespace only is invalid.
+- `$schema` is optional: the schema's URL above. Agents and editors use it to validate the record while writing it.
 - Unknown extra fields are allowed and ignored.
 
 ## What the check shows

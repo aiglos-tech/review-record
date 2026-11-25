@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:review-record:v1",
+  "$id": "https://raw.githubusercontent.com/aiglos-tech/review-record/main/schema/review-record.v1.json",
   "title": "review-record v1",
   "description": "A code review's record, written by the reviewer and published on the pull request as a check. Attested by the repository, not proven. Version 1 may only gain optional fields; any other change is a new version. Unknown extra fields are allowed and ignored.",
   "type": "object",

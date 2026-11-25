@@ -7,6 +7,9 @@ import schema from '../schema/review-record.v1.json' with { type: 'json' };
 import { validateRecord } from '../src/core/validate-record.js';
 import { buildRecord } from './support/build-record.js';
 
+const SCHEMA_URL =
+  'https://raw.githubusercontent.com/aiglos-tech/review-record/main/schema/review-record.v1.json';
+
 function fixture(name: string): unknown {
   const url = new URL(`./fixtures/${name}`, import.meta.url);
   return JSON.parse(readFileSync(fileURLToPath(url), 'utf8'));
@@ -22,6 +25,17 @@ describe('schema/review-record.v1.json', () => {
   it('accepts the brief §2.1 example verbatim (§5.1)', () => {
     const result = validateRecord(fixture('brief-example.json'));
     expect(result).toMatchObject({ ok: true });
+  });
+
+  it('has its public URL as $id (§5.10)', () => {
+    expect(schema.$id).toBe(SCHEMA_URL);
+  });
+
+  // Agents and editors name the schema in "$schema" to validate while writing.
+  // This holds only while the schema has no top-level additionalProperties: false.
+  it('accepts the brief example naming the schema URL in "$schema" (§5.10)', () => {
+    const record = { ...(fixture('brief-example.json') as object), $schema: SCHEMA_URL };
+    expect(validateRecord(record)).toMatchObject({ ok: true });
   });
 
   it('accepts unknown top-level and nested fields', () => {

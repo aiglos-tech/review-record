@@ -163,7 +163,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 
 ### TASK-020: Schema `$id` becomes its public URL; records may name it in `"$schema"`
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** High  
 **Duration:** 1 hour  
 **Category:** Backend  
@@ -179,6 +180,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: Ajv2020 (`strict`, `allErrors`, ajv-formats) compiles the schema with the URL as `$id`, and `test/fixtures/brief-example.json` validates both as is and with `"$schema"` set to the URL. Scratch probe, no repo file touched. The schema has no top-level `additionalProperties: false`, so no schema change beyond `$id` is needed.
 - untested: that the URL resolves. It cannot until the owner makes the repo public in aiglos-tech (User-run, at release).
 - re-checked (BUILD, batch TASK-024, 2026-11-25): stale on `README.md` from TASK-018 only. Its change is one sentence at l.69 (the 403 cause), outside `## The record`; step 3's anchors hold (section now l.71, field list l.92–104). No `after TASK-x` premises. Sync pending (no repo-root `.env`).
+
+**Checks (2026-11-25):** approved at the TASK-024 review stop; the URL's org `aiglos-tech` and branch `main` were not corrected there, so they stand. The URL resolves only once the owner makes the repo public (User-run).
 
 **Description:** Option 2 of the master's decision. `$id` is part of the public contract, so it changes freely only before v1 is tagged. The file name carries the major version, so the URL holds for every v1 release. `src/core/validate-record.ts:3` imports the schema as JSON, so the change reaches the bundle only through `npm run build`.
 
