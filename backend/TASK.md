@@ -206,7 +206,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-021: Make the package publishable to npm with the schema and the CLI
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
 **Priority:** High  
 **Duration:** 1 hour  
 **Category:** Infrastructure  
@@ -230,6 +231,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: `dist/cli/index.js` starts with `#!/usr/bin/env node`, so `bin` works as is.
 - checked: `npm view review-record` → E404, so the name is free today (the owner's publish can still lose it; not this card's risk).
 - checked: `LICENSE` is at the repo root.
+
+**Checks (2026-11-25):** none beyond the diff; approved at the TASK-024 review stop. `npx review-record` works only after the owner's `npm publish` (User-run).
 
 **Description:** Option 2's second half: an agent anywhere runs `npx review-record validate review-record.json`. Publishing is the owner's command at release (`STACK.md` → User-run); this card only makes the package publishable and keeps it small. Leave `version` at `0.0.0`: the owner sets the release version.
 

@@ -1,10 +1,18 @@
 {
   "name": "review-record",
   "version": "0.0.0",
-  "private": true,
   "description": "Publish a code review's record on the pull request as a check.",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aiglos-tech/review-record.git"
+  },
+  "homepage": "https://github.com/aiglos-tech/review-record",
+  "files": [
+    "dist/",
+    "schema/"
+  ],
   "engines": {
     "node": ">=24"
   },

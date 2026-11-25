@@ -63,7 +63,7 @@ A workspace directory is a persona's **doc home**; code lives where the stack pu
 | Contract check — flags a breaking API change | `none` — a breaking change to `schema/review-record.v1.json` ships as a new version (`v2`), its reason recorded beside the schema | — |
 | Review questions | `AI-Question` — the token a reviewer types | same |
 | …collect them | `adapters/questions/scan-questions.sh <declared paths>` | same |
-| **User-run** — changes a live environment | `gh repo edit --visibility …`, `git tag …`, `git push --tags`, `gh release create …`, publishing to the Marketplace, `npm run cli -- publish …` against a real repository | same |
+| **User-run** — changes a live environment | `gh repo edit --visibility …`, `git tag …`, `git push --tags`, `gh release create …`, publishing to the Marketplace, `npm publish` (the owner, at release, after setting `version`), `npm run cli -- publish …` against a real repository | same |
 | **Read-only ops** — reads a live environment | `gh` with the user's login. Reads only: `gh pr checks <n> --repo <o/r>`, `gh run view <id> --log --repo <o/r>`, `gh api repos/<o/r>/commits/<sha>/check-runs` (GET). Every other `gh` subcommand is User-run | same |
 | **Workflow review** — client-repo mode | `n/a — this repo is ours` | same |
 | **Diff opener** — *open diffs* | `bash adapters/diff-open/diff-open.sh --opener vscode --editor-bin code` | same |
