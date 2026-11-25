@@ -29,7 +29,8 @@ const USAGE_TEXT = [
   '  review-record publish <file> --repo <owner/name> --sha <sha> [--title <pr title>] [--token <token>]',
   '',
   'validate  Check a record against schema review-record/v1. Exit 0 if valid, 1 if not.',
-  'publish   Post the review-record check on a commit, as the Action does.',
+  'publish   Post the review-record check on a commit, as the Action does,',
+  '          except that a missing file is refused and nothing is posted.',
   '          The token is read from GITHUB_TOKEN (recommended: a --token flag',
   '          lands in your shell history). It needs checks: write.',
   '          --title feeds the task fallback when the record has no task_ref.',
@@ -109,15 +110,49 @@ function scrubPath(message: string, file: string, abs: string, shown: string): s
 // not a project: counting it would publish the user's folder names.
 export function findRepoRoot(
   absPath: string,
-  fs: { readonly exists: (path: string) => boolean; readonly home: string },
+  fs: { readonly exists: (path: string) => boolean; readonly home: string | undefined },
 ): string | undefined {
-  const homeOrAbove = (dir: string): boolean => dir === fs.home || !isOutside(dir, fs.home);
+  // No home folder means no way to tell a project from a dotfiles repo, so
+  // fail closed: no repo, and only the file name is shown.
+  const home = fs.home;
+  if (home === undefined) return undefined;
+  const homeOrAbove = (dir: string): boolean => dir === home || !isOutside(dir, home);
   const up = (dir: string): string | undefined => {
     if (homeOrAbove(dir)) return undefined;
     if (fs.exists(join(dir, '.git'))) return dir;
     return dirname(dir) === dir ? undefined : up(dirname(dir));
   };
   return up(dirname(absPath));
+}
+
+// Read errors that mean "this path names no file", as opposed to a file that
+// exists but cannot be read. ENOENT alone is not enough: a value over 255 bytes
+// (a JWT, a long key) typed as <file> throws ENAMETOOLONG, and a path through a
+// file ENOTDIR. Treated as unreadable, publish would post the value as the path;
+// treated as missing, publish refuses it and posts nothing.
+const NO_SUCH_FILE: ReadonlySet<string> = new Set(['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'ELOOP', 'EINVAL']);
+
+// Wraps the real reader for the bin: no such file → undefined (missing), any
+// other read error is thrown on and reported as an invalid record.
+export function missingOnNoSuchFile(read: (path: string) => Promise<string>): ReadFile {
+  return async (path) => {
+    try {
+      return await read(path);
+    } catch (error: unknown) {
+      if (error instanceof Error && 'code' in error && NO_SUCH_FILE.has(String(error.code))) return undefined;
+      throw error;
+    }
+  };
+}
+
+// os.homedir() throws when there is no HOME and no passwd entry (a container run
+// with an arbitrary --user). That is "no home", not a reason to crash publish.
+export function homeOrUndefined(get: () => string): string | undefined {
+  try {
+    return get();
+  } catch {
+    return undefined;
+  }
 }
 
 // True when `path` is not `dir` and not inside it.
@@ -153,14 +188,27 @@ async function publish(file: string, options: PublishOptions, deps: CliDeps): Pr
   const title = options.title === undefined || options.title === '' ? {} : { prTitle: options.title };
   const shown = displayPath(file, deps);
   const abs = resolve(deps.cwd, file);
-  // The core reads the path it is given, so the reader is bound to the real
-  // file while the core sees, and publishes, only the display path.
+  // Read once, here, before anything is posted. A missing file is refused rather
+  // than published as the "no record" check: a value typed as <file> may be a
+  // secret of a shape the token guard does not know, and that check would
+  // publish it. So a typed <file> reaches the check only when it names a real file.
+  let raw: string | undefined;
+  let readError: Error | undefined;
+  try {
+    raw = await deps.readFile(file);
+  } catch (error: unknown) {
+    readError = new Error(scrubPath(messageOf(error), file, abs, shown));
+  }
+  if (raw === undefined && readError === undefined) {
+    deps.err(`review-record: file not found: ${echo(shown)}`);
+    return FAILED;
+  }
+  // The core reads the path it is given, so the reader hands back what was read
+  // while the core sees, and publishes, only the display path. An unreadable
+  // file still becomes the neutral invalid check, with the path scrubbed.
   const readFile = async (): Promise<string | undefined> => {
-    try {
-      return await deps.readFile(file);
-    } catch (error: unknown) {
-      throw new Error(scrubPath(messageOf(error), file, abs, shown));
-    }
+    if (readError !== undefined) throw readError;
+    return raw;
   };
   const result = await runReviewRecord(
     { readFile, client },
@@ -198,6 +246,14 @@ export async function runCli(argv: ReadonlyArray<string>, deps: CliDeps): Promis
     if (values.help === true) {
       deps.out(USAGE_TEXT);
       return OK;
+    }
+    // --title is published as the task fallback and --sha is sent to the API, so
+    // a token typed into either is refused, never echoed. Like <file> below.
+    for (const flag of ['repo', 'sha', 'title'] as const) {
+      const value = values[flag];
+      if (value !== undefined && looksLikeToken(value)) {
+        return usageError(deps, `--${flag} looks like a GitHub token — pass the token through GITHUB_TOKEN`);
+      }
     }
     const [command, file, ...extra] = positionals;
     if (command === undefined) return usageError(deps, 'no command given');

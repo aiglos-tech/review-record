@@ -35835,29 +35835,18 @@ __nccwpck_require__.a(module, async (__webpack_handle_async_dependencies__, __we
 
 
 
-// Same rule as the Action's bin: a missing record is an outcome, not an error,
-// so ENOENT becomes undefined; any other read error is reported as invalid.
-// Kept beside each entry point because building the real reader is the entry
-// point's job (SYSTEM_MAP → core ↔ file system seam).
-async function readRecordFile(path) {
-    try {
-        return await (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.readFile)(path, 'utf8');
-    }
-    catch (error) {
-        if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
-            return undefined;
-        throw error;
-    }
-}
-process.exitCode = await (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .runCli */ .a)(process.argv.slice(2), {
-    readFile: readRecordFile,
+process.exitCode = await (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .runCli */ .ak)(process.argv.slice(2), {
+    // Built here because building the real reader is the entry point's job
+    // (SYSTEM_MAP → core ↔ file system seam). No such file → missing, which
+    // validate reports and publish refuses; other read errors → invalid.
+    readFile: (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .missingOnNoSuchFile */ .G6)((path) => (0,node_fs_promises__WEBPACK_IMPORTED_MODULE_1__.readFile)(path, 'utf8')),
     createClient: (token) => (0,_github_checks_client_js__WEBPACK_IMPORTED_MODULE_4__/* .createChecksClient */ .R)(token),
     env: process.env,
     out: (s) => process.stdout.write(`${s}\n`),
     err: (s) => process.stderr.write(`${s}\n`),
     cwd: process.cwd(),
     // Built here, not in runCli, so only the bin touches the disk.
-    repoRootOf: (abs) => (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .findRepoRoot */ .G)(abs, { exists: node_fs__WEBPACK_IMPORTED_MODULE_0__.existsSync, home: (0,node_os__WEBPACK_IMPORTED_MODULE_2__.homedir)() }),
+    repoRootOf: (abs) => (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .findRepoRoot */ .Gn)(abs, { exists: node_fs__WEBPACK_IMPORTED_MODULE_0__.existsSync, home: (0,_cli_js__WEBPACK_IMPORTED_MODULE_3__/* .homeOrUndefined */ .h2)(node_os__WEBPACK_IMPORTED_MODULE_2__.homedir) }),
 });
 
 __webpack_async_result__();
@@ -35871,8 +35860,10 @@ __webpack_async_result__();
 
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
-  G: () => (/* binding */ findRepoRoot),
-  a: () => (/* binding */ runCli)
+  Gn: () => (/* binding */ findRepoRoot),
+  h2: () => (/* binding */ homeOrUndefined),
+  G6: () => (/* binding */ missingOnNoSuchFile),
+  ak: () => (/* binding */ runCli)
 });
 
 ;// CONCATENATED MODULE: external "node:path"
@@ -36194,7 +36185,8 @@ const USAGE_TEXT = [
     '  review-record publish <file> --repo <owner/name> --sha <sha> [--title <pr title>] [--token <token>]',
     '',
     'validate  Check a record against schema review-record/v1. Exit 0 if valid, 1 if not.',
-    'publish   Post the review-record check on a commit, as the Action does.',
+    'publish   Post the review-record check on a commit, as the Action does,',
+    '          except that a missing file is refused and nothing is posted.',
     '          The token is read from GITHUB_TOKEN (recommended: a --token flag',
     '          lands in your shell history). It needs checks: write.',
     '          --title feeds the task fallback when the record has no task_ref.',
@@ -36258,7 +36250,12 @@ function scrubPath(message, file, abs, shown) {
 // file in a worktree). A .git in the home folder or above is a dotfiles repo,
 // not a project: counting it would publish the user's folder names.
 function findRepoRoot(absPath, fs) {
-    const homeOrAbove = (dir) => dir === fs.home || !isOutside(dir, fs.home);
+    // No home folder means no way to tell a project from a dotfiles repo, so
+    // fail closed: no repo, and only the file name is shown.
+    const home = fs.home;
+    if (home === undefined)
+        return undefined;
+    const homeOrAbove = (dir) => dir === home || !isOutside(dir, home);
     const up = (dir) => {
         if (homeOrAbove(dir))
             return undefined;
@@ -36267,6 +36264,36 @@ function findRepoRoot(absPath, fs) {
         return (0,external_node_path_namespaceObject.dirname)(dir) === dir ? undefined : up((0,external_node_path_namespaceObject.dirname)(dir));
     };
     return up((0,external_node_path_namespaceObject.dirname)(absPath));
+}
+// Read errors that mean "this path names no file", as opposed to a file that
+// exists but cannot be read. ENOENT alone is not enough: a value over 255 bytes
+// (a JWT, a long key) typed as <file> throws ENAMETOOLONG, and a path through a
+// file ENOTDIR. Treated as unreadable, publish would post the value as the path;
+// treated as missing, publish refuses it and posts nothing.
+const NO_SUCH_FILE = new Set(['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'ELOOP', 'EINVAL']);
+// Wraps the real reader for the bin: no such file → undefined (missing), any
+// other read error is thrown on and reported as an invalid record.
+function missingOnNoSuchFile(read) {
+    return async (path) => {
+        try {
+            return await read(path);
+        }
+        catch (error) {
+            if (error instanceof Error && 'code' in error && NO_SUCH_FILE.has(String(error.code)))
+                return undefined;
+            throw error;
+        }
+    };
+}
+// os.homedir() throws when there is no HOME and no passwd entry (a container run
+// with an arbitrary --user). That is "no home", not a reason to crash publish.
+function homeOrUndefined(get) {
+    try {
+        return get();
+    }
+    catch {
+        return undefined;
+    }
 }
 // True when `path` is not `dir` and not inside it.
 function isOutside(dir, path) {
@@ -36301,15 +36328,29 @@ async function publish(file, options, deps) {
     const title = options.title === undefined || options.title === '' ? {} : { prTitle: options.title };
     const shown = displayPath(file, deps);
     const abs = (0,external_node_path_namespaceObject.resolve)(deps.cwd, file);
-    // The core reads the path it is given, so the reader is bound to the real
-    // file while the core sees, and publishes, only the display path.
+    // Read once, here, before anything is posted. A missing file is refused rather
+    // than published as the "no record" check: a value typed as <file> may be a
+    // secret of a shape the token guard does not know, and that check would
+    // publish it. So a typed <file> reaches the check only when it names a real file.
+    let raw;
+    let readError;
+    try {
+        raw = await deps.readFile(file);
+    }
+    catch (error) {
+        readError = new Error(scrubPath(cli_messageOf(error), file, abs, shown));
+    }
+    if (raw === undefined && readError === undefined) {
+        deps.err(`review-record: file not found: ${echo(shown)}`);
+        return FAILED;
+    }
+    // The core reads the path it is given, so the reader hands back what was read
+    // while the core sees, and publishes, only the display path. An unreadable
+    // file still becomes the neutral invalid check, with the path scrubbed.
     const readFile = async () => {
-        try {
-            return await deps.readFile(file);
-        }
-        catch (error) {
-            throw new Error(scrubPath(cli_messageOf(error), file, abs, shown));
-        }
+        if (readError !== undefined)
+            throw readError;
+        return raw;
     };
     const result = await runReviewRecord({ readFile, client }, { path: shown, target: { owner, repo, headSha: options.sha, ...title } });
     if (result.published) {
@@ -36341,6 +36382,14 @@ async function runCli(argv, deps) {
         if (values.help === true) {
             deps.out(USAGE_TEXT);
             return OK;
+        }
+        // --title is published as the task fallback and --sha is sent to the API, so
+        // a token typed into either is refused, never echoed. Like <file> below.
+        for (const flag of ['repo', 'sha', 'title']) {
+            const value = values[flag];
+            if (value !== undefined && looksLikeToken(value)) {
+                return usageError(deps, `--${flag} looks like a GitHub token — pass the token through GITHUB_TOKEN`);
+            }
         }
         const [command, file, ...extra] = positionals;
         if (command === undefined)

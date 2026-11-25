@@ -24,7 +24,6 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 0. TASK-015 · BUILD · — batch A: TASK-013, TASK-014, TASK-009 (your approval of the batch first)
 0. TASK-016 · BUILD · — batch B: TASK-008, TASK-010, TASK-011 (after TASK-015 is approved)
-2. TASK-014 · BUILD · — (owner chose (a) 2026-11-25; shares README and `dist/cli` with TASK-013, so after it)
 3. TASK-009 · BUILD · — (after TASK-013: same schema and fixtures)
 4. TASK-008 · BUILD · — (every card here rebuilds `dist/`, so they run one at a time)
 5. TASK-010 · BUILD · — (owner decided 2026-11-25)
@@ -85,66 +84,6 @@ Why two batches, one after the other: every card rebuilds `dist/` (both bundles 
 **References:** `skills/batch-build/SKILL.md`; the members' cards.
 
 ---
-
-### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
-**Status:** IN_PROGRESS  
-**Priority:** High  
-**Duration:** 2–3 hours  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** A token typed anywhere in `review-record publish` (as `<file>`, `--title` or `--sha`, in any format) is never published in the check or echoed, and publish works without a home folder.  
-**Ready:** 2026-11-25 @ 5ee496f — leak reproduced through `runCli` with fake deps; owner chose (a) (below)  
-**Source:** TASK-012 review (card c — security; loop rule ended the review)  
-**Questions:** none  
-**Review:** Claude Code `/code-review` skill (high) — 1 material / 11 advisory, 2 rounds. Structure gate: not structural (inside the cli entry box; SYSTEM_MAP seam row refreshed)
-
-**Description:** TASK-012 refuses a `<file>` that looks like a *prefixed* GitHub token. The guard is a pattern list, and round 2 found shapes it misses: a pre-2021 classic token (40 hex characters, no prefix), and a prefixed token inside other text (`token=ghp_…`, `Bearer ghp_…`). Typed as `<file>`, the file is not found, and the core publishes "No review record was found at <value>." in a public check. Adding patterns does not converge. **Owner decision first — options:** (a) **recommended:** `publish` refuses a missing file (exit 1, `file not found: <shown path>`, nothing posted). Then a typed `<file>` reaches the check only when it names a real file, so no token shape matters. Cost: the CLI no longer posts the neutral "no record" check the Action posts — BRIEF §5.6 says the CLI publishes "the same check", so the README and §5.6's wording need the owner's go. (b) Keep the parity and widen the guard: search for a prefixed token anywhere in the value, plus `^[0-9a-f]{40}$`. Cheap, but it stays a blocklist. **Folds (TASK-012 review):** `--title` is published as the task fallback and `--sha` is sent to the API, and neither is checked for a token shape → apply `looksLikeToken` to every string option (refuse, exit 2, not echoed). `homedir()` in `src/bin/cli.ts` throws when there is no HOME and no passwd entry (a container run with an arbitrary `--user`) → catch it and treat it as "no home", which makes `findRepoRoot` find no repo and show the file name only.
-
-**Technical Constraints:** high tier (token handling). The core stays path-agnostic (Critical Rule 4); every check lives in `src/cli.ts`. Rebuild `dist/cli`; `dist/action` must stay byte-identical.
-
-**Owner's decision (2026-11-25): option (a).** `publish` refuses a missing file and posts nothing. BRIEF §2.3 and §5.6 now say so (revision note at the top of the brief).
-
-**Readiness (SPEC, 2026-11-25 @ 5ee496f):**
-- checked: with fake deps through `runCli` (scratch probe), these three values typed as `<file>` each exit 0 and post `No review record was found at <value>.` in full: a 40-hex token, `Bearer ghp_<36>`, and a plain `missing.json`. `--title ghp_<36>` and `--sha ghp_<36>` each exit 0 and post.
-- checked: how far each fold actually reaches. `--title` reaches the check only through the `TASK_IN_TITLE` match (`/\b[A-Z][A-Z0-9]+-\d+\b/`), which a token can't satisfy, because a token has no hyphen. `--sha` appears in the stale warning only if GitHub accepts it as a commit. So both folds are defence in depth: cheap, and kept as filed.
-- checked: two existing tests encode the old behaviour and must change. `test/cli.test.ts:157` ("publishes a neutral check for a missing file, and exits 0") becomes "refuses a missing file: exit 1, nothing posted". The Action-parity test near line 223 uses a missing record to make the path visible; switch it to an **invalid** record, which also shows the path.
-- Decided here (cheap to undo):
-  - The missing-file message echoes the shown path through `echo()`, so a prefixed token typed as `<file>` still prints as a placeholder. An unrecognised token shape can reach the user's own stderr, but never the check.
-  - No home folder → `findRepoRoot` finds no repo, and only the file name is shown (fails closed).
-
-**Build check (BUILD, 2026-11-25, batch TASK-015):** listing read `stale (earlier members only)`: README.md, dist/action, dist/cli. Re-checked `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-013`: TASK-013's README hunks are the record-format section only, not the CLI section; `dist/` is rebuilt here anyway. Card stands. "Byte-identical `dist/action`" read as identical to the tree after TASK-013 — confirmed with `cmp` after each build.
-
-**Correction (the spec met the code):** step 1's "an unreadable file still becomes the neutral invalid check" let a secret through. On a real disk a value over 255 bytes throws `ENAMETOOLONG`, not `ENOENT`, so it took the unreadable path and was published as the path (review round 1, material). Added `missingOnNoSuchFile(read)` in `src/cli.ts`: ENOENT, ENOTDIR, ENAMETOOLONG, ELOOP and EINVAL mean "no such file" → missing → refused. The bin uses it instead of its ENOENT-only `readRecordFile`. A file that exists but can't be read (EACCES, EISDIR) is still the neutral invalid check, as the card says. Also, the `shows … relative to the repo root` tests (three cases) used a missing record, so they now use an invalid one, like test ~223.
-
-**Files and ordered work steps:**
-1. `src/cli.ts` `publish` (line 138):
-   - After the flag checks and before building the client, read once. `try { raw = await deps.readFile(file) } catch (e) { readError = new Error(scrubPath(…)) }`.
-   - `raw === undefined` and no `readError` → `deps.err(`file not found: ${echo(shown)}`)` and return `FAILED`, with no `createClient` call.
-   - Otherwise pass `runReviewRecord` a reader that returns `raw`, or throws `readError`. The file is read once, and an unreadable file still becomes the neutral invalid check, as today.
-2. `src/cli.ts` `runCli` (after line 196): for each of `values.repo`, `values.sha` and `values.title`, if `looksLikeToken` → `usageError(deps, `--<flag> looks like a GitHub token — pass the token through GITHUB_TOKEN`)`. The value is never echoed.
-3. `src/cli.ts` `findRepoRoot`: `fs.home` becomes `string | undefined`; `undefined` → return `undefined`. Export `homeOrUndefined(get: () => string): string | undefined`, which runs `get` and returns `undefined` if it throws.
-4. `src/bin/cli.ts:29`: `home: homeOrUndefined(homedir)`, keeping the bin a one-liner.
-5. Tests first, seen red, in `test/cli.test.ts`:
-   - `publish missing.json …` → exit 1, `file not found: missing.json` in `err`, zero `createClient` calls.
-   - `publish 0123…(40 hex) …` and `publish 'Bearer ghp_<36>' …` → exit 1, nothing posted.
-   - `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`.
-   - `homeOrUndefined(() => { throw new Error('no home') })` → `undefined`.
-   - `findRepoRoot(abs, { exists: () => true, home: undefined })` → `undefined`.
-   - Rewrite tests 157 and ~223 as above.
-6. `README.md` CLI section (~line 188):
-   - Replace "Like the Action, it publishes a missing or invalid record as a `neutral` check, so it exits 0 then too." with: an invalid record is published as `neutral` (exit 0). A missing file is refused (exit 1, `file not found`, nothing posted), unlike the Action, because a value typed as `<file>` may be a secret.
-   - `USAGE_TEXT` line 32 ("as the Action does"): add "except that a missing file is refused".
-7. `npm run build`, then commit `dist/cli/index.js`. `dist/action` must stay byte-identical, since the core is untouched.
-- Not structural: the work stays inside the cli entry box.
-
-**Acceptance Criteria:**
-- [x] The owner's option recorded on this card. (a), 2026-11-25.
-- [x] `publish missing.json …` → exit 1, zero `createClient` calls. A 40-hex value and `Bearer ghp_<36>` as `<file>` → exit 1, nothing posted. Test seen red first.
-- [x] `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`. Test seen red first.
-- [x] `findRepoRoot` wiring survives a throwing `homedir()` → the file name is shown. Test seen red first.
-- [x] The README CLI section and `USAGE_TEXT` match.
-
-**References:** TASK-012 `Review:` line; BRIEF §2.3, §5.6 (owner's revision 2026-11-25); `src/cli.ts` `TOKEN_SHAPE`, `looksLikeToken`, `echo`, `publish`, `runCli`, `findRepoRoot`; `src/bin/cli.ts` `repoRootOf` wiring.
 
 ### TASK-006: Real run on a private test pull request
 **Status:** TODO  
@@ -375,6 +314,68 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-014: CLI publish: a mistyped secret never reaches the check, whatever its shape
+**Status:** COMPLETED  
+**Completed:** 2026-11-25  
+**Priority:** High  
+**Duration:** 2–3 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** A token typed anywhere in `review-record publish` (as `<file>`, `--title` or `--sha`, in any format) is never published in the check or echoed, and publish works without a home folder.  
+**Ready:** 2026-11-25 @ 5ee496f — leak reproduced through `runCli` with fake deps; owner chose (a) (below)  
+**Source:** TASK-012 review (card c — security; loop rule ended the review)  
+**Questions:** none  
+**Review:** Claude Code `/code-review` skill (high) — 1 material / 11 advisory, 2 rounds. Structure gate: not structural (inside the cli entry box; SYSTEM_MAP seam row refreshed)
+**Checks at approve:** approved 2026-11-25 at the batch review stop, including the review's widening of "missing file" beyond ENOENT (ENOTDIR, ENAMETOOLONG, ELOOP, EINVAL); optional local publish check not run by the user; suite 181 green  
+
+**Description:** TASK-012 refuses a `<file>` that looks like a *prefixed* GitHub token. The guard is a pattern list, and round 2 found shapes it misses: a pre-2021 classic token (40 hex characters, no prefix), and a prefixed token inside other text (`token=ghp_…`, `Bearer ghp_…`). Typed as `<file>`, the file is not found, and the core publishes "No review record was found at <value>." in a public check. Adding patterns does not converge. **Owner decision first — options:** (a) **recommended:** `publish` refuses a missing file (exit 1, `file not found: <shown path>`, nothing posted). Then a typed `<file>` reaches the check only when it names a real file, so no token shape matters. Cost: the CLI no longer posts the neutral "no record" check the Action posts — BRIEF §5.6 says the CLI publishes "the same check", so the README and §5.6's wording need the owner's go. (b) Keep the parity and widen the guard: search for a prefixed token anywhere in the value, plus `^[0-9a-f]{40}$`. Cheap, but it stays a blocklist. **Folds (TASK-012 review):** `--title` is published as the task fallback and `--sha` is sent to the API, and neither is checked for a token shape → apply `looksLikeToken` to every string option (refuse, exit 2, not echoed). `homedir()` in `src/bin/cli.ts` throws when there is no HOME and no passwd entry (a container run with an arbitrary `--user`) → catch it and treat it as "no home", which makes `findRepoRoot` find no repo and show the file name only.
+
+**Technical Constraints:** high tier (token handling). The core stays path-agnostic (Critical Rule 4); every check lives in `src/cli.ts`. Rebuild `dist/cli`; `dist/action` must stay byte-identical.
+
+**Owner's decision (2026-11-25): option (a).** `publish` refuses a missing file and posts nothing. BRIEF §2.3 and §5.6 now say so (revision note at the top of the brief).
+
+**Readiness (SPEC, 2026-11-25 @ 5ee496f):**
+- checked: with fake deps through `runCli` (scratch probe), these three values typed as `<file>` each exit 0 and post `No review record was found at <value>.` in full: a 40-hex token, `Bearer ghp_<36>`, and a plain `missing.json`. `--title ghp_<36>` and `--sha ghp_<36>` each exit 0 and post.
+- checked: how far each fold actually reaches. `--title` reaches the check only through the `TASK_IN_TITLE` match (`/\b[A-Z][A-Z0-9]+-\d+\b/`), which a token can't satisfy, because a token has no hyphen. `--sha` appears in the stale warning only if GitHub accepts it as a commit. So both folds are defence in depth: cheap, and kept as filed.
+- checked: two existing tests encode the old behaviour and must change. `test/cli.test.ts:157` ("publishes a neutral check for a missing file, and exits 0") becomes "refuses a missing file: exit 1, nothing posted". The Action-parity test near line 223 uses a missing record to make the path visible; switch it to an **invalid** record, which also shows the path.
+- Decided here (cheap to undo):
+  - The missing-file message echoes the shown path through `echo()`, so a prefixed token typed as `<file>` still prints as a placeholder. An unrecognised token shape can reach the user's own stderr, but never the check.
+  - No home folder → `findRepoRoot` finds no repo, and only the file name is shown (fails closed).
+
+**Build check (BUILD, 2026-11-25, batch TASK-015):** listing read `stale (earlier members only)`: README.md, dist/action, dist/cli. Re-checked `git diff refs/batch/TASK-015/base refs/batch/TASK-015/TASK-013`: TASK-013's README hunks are the record-format section only, not the CLI section; `dist/` is rebuilt here anyway. Card stands. "Byte-identical `dist/action`" read as identical to the tree after TASK-013 — confirmed with `cmp` after each build.
+
+**Correction (the spec met the code):** step 1's "an unreadable file still becomes the neutral invalid check" let a secret through. On a real disk a value over 255 bytes throws `ENAMETOOLONG`, not `ENOENT`, so it took the unreadable path and was published as the path (review round 1, material). Added `missingOnNoSuchFile(read)` in `src/cli.ts`: ENOENT, ENOTDIR, ENAMETOOLONG, ELOOP and EINVAL mean "no such file" → missing → refused. The bin uses it instead of its ENOENT-only `readRecordFile`. A file that exists but can't be read (EACCES, EISDIR) is still the neutral invalid check, as the card says. Also, the `shows … relative to the repo root` tests (three cases) used a missing record, so they now use an invalid one, like test ~223.
+
+**Files and ordered work steps:**
+1. `src/cli.ts` `publish` (line 138):
+   - After the flag checks and before building the client, read once. `try { raw = await deps.readFile(file) } catch (e) { readError = new Error(scrubPath(…)) }`.
+   - `raw === undefined` and no `readError` → `deps.err(`file not found: ${echo(shown)}`)` and return `FAILED`, with no `createClient` call.
+   - Otherwise pass `runReviewRecord` a reader that returns `raw`, or throws `readError`. The file is read once, and an unreadable file still becomes the neutral invalid check, as today.
+2. `src/cli.ts` `runCli` (after line 196): for each of `values.repo`, `values.sha` and `values.title`, if `looksLikeToken` → `usageError(deps, `--<flag> looks like a GitHub token — pass the token through GITHUB_TOKEN`)`. The value is never echoed.
+3. `src/cli.ts` `findRepoRoot`: `fs.home` becomes `string | undefined`; `undefined` → return `undefined`. Export `homeOrUndefined(get: () => string): string | undefined`, which runs `get` and returns `undefined` if it throws.
+4. `src/bin/cli.ts:29`: `home: homeOrUndefined(homedir)`, keeping the bin a one-liner.
+5. Tests first, seen red, in `test/cli.test.ts`:
+   - `publish missing.json …` → exit 1, `file not found: missing.json` in `err`, zero `createClient` calls.
+   - `publish 0123…(40 hex) …` and `publish 'Bearer ghp_<36>' …` → exit 1, nothing posted.
+   - `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`.
+   - `homeOrUndefined(() => { throw new Error('no home') })` → `undefined`.
+   - `findRepoRoot(abs, { exists: () => true, home: undefined })` → `undefined`.
+   - Rewrite tests 157 and ~223 as above.
+6. `README.md` CLI section (~line 188):
+   - Replace "Like the Action, it publishes a missing or invalid record as a `neutral` check, so it exits 0 then too." with: an invalid record is published as `neutral` (exit 0). A missing file is refused (exit 1, `file not found`, nothing posted), unlike the Action, because a value typed as `<file>` may be a secret.
+   - `USAGE_TEXT` line 32 ("as the Action does"): add "except that a missing file is refused".
+7. `npm run build`, then commit `dist/cli/index.js`. `dist/action` must stay byte-identical, since the core is untouched.
+- Not structural: the work stays inside the cli entry box.
+
+**Acceptance Criteria:**
+- [x] The owner's option recorded on this card. (a), 2026-11-25.
+- [x] `publish missing.json …` → exit 1, zero `createClient` calls. A 40-hex value and `Bearer ghp_<36>` as `<file>` → exit 1, nothing posted. Test seen red first.
+- [x] `--title ghp_<36>` and `--sha ghp_<36>` → exit 2, nothing posted, the token in neither `out` nor `err`. Test seen red first.
+- [x] `findRepoRoot` wiring survives a throwing `homedir()` → the file name is shown. Test seen red first.
+- [x] The README CLI section and `USAGE_TEXT` match.
+
+**References:** TASK-012 `Review:` line; BRIEF §2.3, §5.6 (owner's revision 2026-11-25); `src/cli.ts` `TOKEN_SHAPE`, `looksLikeToken`, `echo`, `publish`, `runCli`, `findRepoRoot`; `src/bin/cli.ts` `repoRootOf` wiring.
 
 ### TASK-013: Finding status says what happened — `fixed | carded | dropped`
 **Status:** COMPLETED  

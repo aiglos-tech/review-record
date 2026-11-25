@@ -47,7 +47,7 @@ graph LR
 | Seam | What it separates | Load-bearing? |
 |---|---|---|
 | github client ↔ core | The core never imports Octokit: it calls the `ChecksClient` interface, which only `src/github/**` implements. Tests mock one interface, and the token never reaches the core | Yes — the client merged into the core is a collapsed seam (CLAUDE.md → System structure) |
-| core ↔ file system | The core never opens files: `loadRecord` takes a `readFile` reader, and each entry point builds the real one (ENOENT → `undefined`). Keeps the core testable without disk and both entry points identical | Yes — CLAUDE.md lists the core reading files itself as a collapsed seam |
+| core ↔ file system | The core never opens files: `loadRecord` takes a `readFile` reader, and each entry point builds the real one, "no such file" → `undefined` (the Action: ENOENT; the CLI: `missingOnNoSuchFile`, which adds ENOTDIR, ENAMETOOLONG, ELOOP, EINVAL, so a long secret typed as `<file>` is missing, not unreadable). Keeps the core testable without disk and the core's handling identical for both; the CLI's `publish` alone refuses a missing file (BRIEF §2.3) | Yes — CLAUDE.md lists the core reading files itself as a collapsed seam |
 
 ## Entities
 

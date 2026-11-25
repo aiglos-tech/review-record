@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { runAction } from '../src/action.js';
-import { findRepoRoot, runCli, type CliDeps } from '../src/cli.js';
+import { findRepoRoot, homeOrUndefined, missingOnNoSuchFile, runCli, type CliDeps } from '../src/cli.js';
 import type { ChecksClient } from '../src/github/checks-client.js';
 import type { CheckRunOutput } from '../src/types.js';
 import { buildRecord } from './support/build-record.js';
@@ -10,6 +10,8 @@ import { fakeAction } from './support/fake-action.js';
 const HEAD = 'abc1234def5678abc1234def5678abc1234def56';
 const TOKEN = 'ghs_secretToken123';
 const VALID = JSON.stringify(buildRecord({ pr: { repo: 'owner/name', number: 42, head_sha: HEAD } }));
+// Invalid, so the published summary names the record's path.
+const INVALID = JSON.stringify(buildRecord({ rounds: 0 }));
 
 type FakeCli = {
   readonly deps: CliDeps;
@@ -154,12 +156,43 @@ describe('runCli publish', () => {
     expect(cli.out.join('\n')).toContain('https://github.com/owner/name/runs/1');
   });
 
-  it('publishes a neutral check for a missing file, and exits 0', async () => {
+  it('refuses a missing file: exits 1, says file not found and posts nothing (BRIEF §2.3)', async () => {
     const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
 
-    await expect(runCli(args, cli.deps)).resolves.toBe(0);
+    await expect(runCli(args, cli.deps)).resolves.toBe(1);
 
-    expect(cli.published[0]?.run.conclusion).toBe('neutral');
+    expect(cli.err.join('\n')).toContain('file not found: r.json');
+    expect(cli.tokens).toEqual([]);
+    expect(cli.published).toEqual([]);
+  });
+
+  // A token the shape guard does not know, typed as <file>, names no real file,
+  // so refusing a missing file keeps it out of the check whatever its shape.
+  it.each([
+    ['a pre-2021 classic token (40 hex)', '0123456789abcdef0123456789abcdef01234567'],
+    ['a prefixed token inside other text', `Bearer ghp_${'a'.repeat(36)}`],
+    ['a prefixed token after a key', `token=ghp_${'a'.repeat(36)}`],
+  ] as const)('%s typed as <file> exits 1 and posts nothing', async (_name, value) => {
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
+
+    await expect(runCli(['publish', value, '--repo', 'owner/name', '--sha', HEAD], cli.deps)).resolves.toBe(1);
+
+    expect(cli.tokens).toEqual([]);
+    expect(cli.published).toEqual([]);
+  });
+
+  it.each([
+    ['--title', ['publish', 'r.json', '--repo', 'owner/name', '--sha', HEAD, '--title', `ghp_${'a'.repeat(36)}`]],
+    ['--sha', ['publish', 'r.json', '--repo', 'owner/name', '--sha', `ghp_${'a'.repeat(36)}`]],
+    ['--repo', ['publish', 'r.json', '--repo', `ghp_${'a'.repeat(36)}`, '--sha', HEAD]],
+  ] as const)('a token typed as %s exits 2, posts nothing and is not echoed', async (_name, argv) => {
+    const cli = fakeCli({ files: { 'r.json': VALID }, env: { GITHUB_TOKEN: TOKEN } });
+
+    await expect(runCli(argv, cli.deps)).resolves.toBe(2);
+
+    expect(cli.tokens).toEqual([]);
+    expect(cli.published).toEqual([]);
+    expect([...cli.out, ...cli.err].join('\n')).not.toContain(`ghp_${'a'.repeat(36)}`);
   });
 
   it('prefers --token over GITHUB_TOKEN', async () => {
@@ -220,9 +253,10 @@ describe('runCli publish', () => {
   });
 
   it('keeps a repo-relative path as typed, so the payload matches the Action', async () => {
-    // A missing record, because only a missing or invalid record shows its path.
-    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
-    const action = fakeAction({ inputs: { token: TOKEN, path: 'reviews/r.json', sha: HEAD }, file: undefined });
+    // An invalid record, because only an invalid record shows its path in a
+    // published check (publish refuses a missing one).
+    const cli = fakeCli({ files: { './reviews/r.json': INVALID }, env: { GITHUB_TOKEN: TOKEN } });
+    const action = fakeAction({ inputs: { token: TOKEN, path: 'reviews/r.json', sha: HEAD }, file: INVALID });
 
     await runCli(['publish', './reviews/r.json', '--repo', 'owner/name', '--sha', HEAD], cli.deps);
     await runAction(action.deps);
@@ -282,12 +316,12 @@ describe('runCli publish', () => {
     ['a relative path run from above the repo root', '/home/alice', 'work/app/reviews/r.json', 'reviews/r.json'],
     ['a path with no repo root above it', '/home/alice', '/tmp/scratch/r.json', 'r.json'],
   ] as const)('shows %s relative to the repo root', async (_name, cwd, file, shown) => {
-    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN }, cwd });
+    const cli = fakeCli({ files: { [file]: INVALID }, env: { GITHUB_TOKEN: TOKEN }, cwd });
 
     await runCli(['publish', file, '--repo', 'owner/name', '--sha', HEAD], cli.deps);
 
     const summary = cli.published[0]?.run.output.summary ?? '';
-    expect(summary).toContain(`No review record was found at ${shown}.`);
+    expect(summary).toContain(`The review record at ${shown} does not match`);
     expect(summary).not.toContain('alice');
     expect(summary).not.toContain('/tmp');
   });
@@ -370,9 +404,56 @@ describe('findRepoRoot', () => {
     expect(findRepoRoot('/home/alice/notes/r.json', on(['/.git']))).toBeUndefined();
   });
 
+  it('finds no repo when there is no home folder, so only the file name is shown', () => {
+    expect(findRepoRoot('/srv/app/r.json', { exists: () => true, home: undefined })).toBeUndefined();
+  });
+
   it('stops at the filesystem root outside the home folder', () => {
     expect(findRepoRoot('/tmp/scratch/r.json', on([]))).toBeUndefined();
     expect(findRepoRoot('/srv/app/r.json', on(['/srv/app/.git']))).toBe('/srv/app');
+  });
+});
+
+describe('missingOnNoSuchFile', () => {
+  const failing = (code: string) => async (): Promise<string> => {
+    throw Object.assign(new Error(`${code}: failed, open 'x'`), { code });
+  };
+
+  it.each(['ENOENT', 'ENOTDIR', 'ENAMETOOLONG', 'ELOOP', 'EINVAL'])('%s means no such file: undefined', async (code) => {
+    await expect(missingOnNoSuchFile(failing(code))('x')).resolves.toBeUndefined();
+  });
+
+  it('keeps a file that exists but cannot be read as an error', async () => {
+    await expect(missingOnNoSuchFile(failing('EACCES'))('x')).rejects.toThrow('EACCES');
+  });
+
+  it('returns the contents of a readable file', async () => {
+    await expect(missingOnNoSuchFile(async () => 'data')('x')).resolves.toBe('data');
+  });
+
+  // On a real disk a value over 255 bytes throws ENAMETOOLONG, not ENOENT. Were
+  // that an "unreadable" file, publish would post the value as the path.
+  it('publish refuses a long unknown-shape secret typed as <file>, which the disk rejects as too long', async () => {
+    const secret = `eyJ${'x'.repeat(300)}`;
+    const cli = fakeCli({ env: { GITHUB_TOKEN: TOKEN } });
+    const deps: CliDeps = { ...cli.deps, readFile: missingOnNoSuchFile(failing('ENAMETOOLONG')) };
+
+    await expect(runCli(['publish', secret, '--repo', 'owner/name', '--sha', HEAD], deps)).resolves.toBe(1);
+
+    expect(cli.tokens).toEqual([]);
+    expect(cli.published).toEqual([]);
+  });
+});
+
+describe('homeOrUndefined', () => {
+  it('is undefined when looking up the home folder throws', () => {
+    expect(homeOrUndefined(() => {
+      throw new Error('no home');
+    })).toBeUndefined();
+  });
+
+  it('is the home folder when the lookup works', () => {
+    expect(homeOrUndefined(() => '/home/alice')).toBe('/home/alice');
   });
 });
 
