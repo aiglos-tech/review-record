@@ -6,27 +6,37 @@
 
 Project context for AI coding assistants (Claude Code, etc.)
 
+---
+
+<!-- WORKFLOW-BLOCK:START -->
+
+> **Managed by AI Dev Workflow** down to the end marker: an update replaces it. This project's own rules go in [`CUSTOM.md`](../CUSTOM.md).
+
 ## Start here
 
 **Before any work, read [`ARCHITECT.md`](./ARCHITECT.md) and run its _Initialization (Required)_, whatever the first message says.** It ends with the receipt ([`../WORKFLOW.md` → Session start](../WORKFLOW.md#session-start)); no receipt, no work.
+
+---
 
 ## ⚠️ SCOPE
 
 **Canonical:** [`../WORKFLOW.md` → Workspace scope](../WORKFLOW.md#workspace-scope--doc-home-vs-code-root), whose **[permission table](../WORKFLOW.md#the-permission-table--canonical-for-what) decides which paths this side may touch.** What follows is the *how* — the procedure and reasoning behind the rows that concern this side. It may **narrow** the table, never widen it; where the two seem to disagree, **the table wins.**
 
-> _One engineering side, single tier. There is no other engineering side, and no `product/`, `infra/` or `legal/` workspace — so no cross-side peers and no `INTERFACE.md`._
+> _(Written for two engineering sides. With one, what is said of the other engineering side does not apply; the product, infra and legal rules do.)_
 
-**Your doc home is `backend/`.** You may write it **and this side's code paths — listed in [`../STACK.md`](../STACK.md) → Code paths**. They sit at the repo root (`action.yml`, `src/`, `schema/`, `dist/`, …) because GitHub requires `action.yml` and `dist/` there. `backend/` holds docs only.
+**Your doc home is the folder this file is in.** You may write it **and this side's code paths — listed in [`../STACK.md`](../STACK.md) → Code paths**, which may sit outside your doc home if that is where the stack puts them. You may **never** write another workspace's doc home.
 
-- **Upstream input:** the spec is [`BRIEF.md`](./BRIEF.md) — what to build, the constraints and the acceptance criteria the owner's release check uses. Where the brief is silent, **ask; don't guess**. A product question (a rule, a trade-off the brief does not settle) goes to the user with options and one recommended ([Communication](../WORKFLOW.md#communication-short-by-default)) — there is no product workspace to stub it in.
-- **Deployment / release:** there is no `infra/` workspace, so CI config (`.github/workflows/`) is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing and publishing to the Marketplace are the owner's commands** — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
-- **If asked about another area:** say it's out of your scope.
+- **Upstream input (`read` in the table), where this project has a `product/` workspace:** consult `product/` as your input, especially `product/FEATURES.md` (the *Ready* specs you turn into `TASK-XXX`), `product/BUSINESS_LOGIC.md`, and `product/DATA_MODEL.md` (the **conceptual** model you refine into the physical schema). Found a gap or contradiction? Raise it with the product workspace — never edit product docs yourself. **One narrow exception (the handoff):** when you create tasks from a feature you MAY flip that feature's `Status` to `IN_ENGINEERING` and append the `TASK-XXX` ids you created — nothing else in `product/`.
+- **Peers — read their docs, never write them.** You may read any other side's docs when a task needs a fact from them — never its code, and never `legal/` (where a project has one), which is closed apart from its outbox. Rely only on a peer's contract docs, not its task list or log ([Reading another side's docs](../WORKFLOW.md#reading-another-sides-docs)). Writing is the cross-side channel's job, and it is the one way to ask for anything. You **read** every other `INTERFACE.md` in the project — peers are discovered, not listed — and you **write your own**, addressing each entry `To:` its recipient by the code that peer's outbox declares (`PD` only on a `NOTICE`: product receives no work). Where the project has a `legal/` workspace, ask it what an agreement obliges you to with a `REQUEST` `To: LG` in **your own** outbox — never edit `legal/`. A legal question about **the software** goes to product, as a `DEC-XXX` stub. See [`ARCHITECT.md` → Cross-side sync](./ARCHITECT.md#cross-side-sync-interfacemd).
+- **Infra:** where this project has an `infra/` workspace it has **its own agent** and you **read** it — ask for a change with a `REQUEST` addressed `To: IN` in your own [`INTERFACE.md`](./INTERFACE.md), and never edit `infra/` yourself. Where the project has **no** `infra/` workspace, deployment concerns serving this side are yours to plan/execute **from a SPEC chat**, logged in this side's [`SESSION_LOG.md`](./SESSION_LOG.md). Either way, **applying to a live environment is user-gated** ([canonical](../WORKFLOW.md#operating-modes-spec--build)). See `infra/README.md` where that workspace exists.
+- **Hit an unpinned product decision? Raise it; never answer it in the stub.** When a session (SPEC or BUILD) surfaces a rule, entity or trade-off product has not decided ([the Lane test](../WORKFLOW.md#working-from-product-features--engineering-sides)), **vet it first** (how the system or a vendor behaves is yours to research, never a stub), then append a `DEC-XXX` stub under `NEW` in `product/PRODUCT_DECISIONS.md`: its product half, `Raised by: <your doc home> · TASK-XXX`, what it blocks, the context, and `Evidence:`. **In the stub, no options, no answer:** proposing one there is inventing product policy, which is the thing the Lane test exists to stop. Where this project has no `product/` workspace, put the question to the user instead, with options and a recommended one ([Communication](../WORKFLOW.md#communication-short-by-default)). Product drains `NEW` at session start. Together with the `IN_ENGINEERING` flip these are the **only** two writes this side makes into `product/`; the [permission table](../WORKFLOW.md#the-permission-table--canonical-for-what) is what grants them.
+- **If asked about another area:** say it's out of your scope and point to the owning workspace.
 
 ---
 
 ## ⚠️ TASK TRACKER
 
-**Before and after ANY implementation work, you MUST consult [`TASK.md`](./TASK.md)** — the canonical task tracker for all Backend work. See [Task Synchronization Protocol](#task-synchronization-protocol).
+**Before and after ANY implementation work, you MUST consult [`TASK.md`](./TASK.md)** — the canonical task tracker for all this side's work. See [Task Synchronization Protocol](#task-synchronization-protocol).
 
 ---
 
@@ -38,19 +48,58 @@ Project context for AI coding assistants (Claude Code, etc.)
 
 ## Task Synchronization Protocol
 
-**Canonical:** [`../WORKFLOW.md` → Task Synchronization Protocol](../WORKFLOW.md#task-synchronization-protocol) (before/during/after + task-format rules). `TASK.md` is the single source of truth for Backend task state — consult and update it before and after any work.
+**Canonical:** [`../WORKFLOW.md` → Task Synchronization Protocol](../WORKFLOW.md#task-synchronization-protocol) (before/during/after + task-format rules). `TASK.md` is the single source of truth for this side's task state — consult and update it before and after any work.
 
 ---
 
 ## Plane Task Sync
 
-**Canonical Principle:** [`../WORKFLOW.md` → Task Tracker Sync](../WORKFLOW.md#task-tracker-sync--the-mirror-principle). **Binding:** the shipped [`adapters/plane/`](../adapters/plane/README.md) — one copy serves every side; never fork it. Backend uses key prefix **`BE-`** and side label **`Backend`**. **Local-only for now:** no repo-root `.env` with `PLANE_*` exists yet, so the sync is noted *pending* after each `TASK.md` edit. Once the user fills it, run after every `TASK.md` edit (dry-run, then live):
+**Canonical Principle:** [`../WORKFLOW.md` → Task Tracker Sync](../WORKFLOW.md#task-tracker-sync--the-mirror-principle). **Binding:** the shipped [`adapters/plane/`](../adapters/plane/README.md) — one copy serves every side; never fork it. This side uses its own key prefix (its code, then `-`) and its own side label (its name), both from its row in [`../STACK.md`](../STACK.md) → Code paths, `<Name> (<CODE>)` — so a side declared from this template never syncs into another side's namespace. **After every `TASK.md` edit, run the sync (dry-run, then live):**
 
 ```bash
-node ../adapters/plane/sync-plane.js --dry-run --env ../.env --prefix BE- --side-label Backend    # preview; writes nothing
-node ../adapters/plane/sync-plane.js --env ../.env --prefix BE- --side-label Backend              # push TASK.md → Plane
+node ../adapters/plane/sync-plane.js --dry-run --env ../.env --prefix <CODE>- --side-label <Name>    # preview; writes nothing
+node ../adapters/plane/sync-plane.js --env ../.env --prefix <CODE>- --side-label <Name>              # push TASK.md → Plane
 ```
-Config — the gitignored **repo-root** `.env` ([one tooling `.env`](../WORKFLOW.md#one-env-at-the-code-root)): `PLANE_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT_ID`, `PLANE_API_TOKEN`. The prefix and side label are the flags above, never env values.
+Config — the gitignored **repo-root** `.env`, shared by every side ([one tooling `.env`](../WORKFLOW.md#one-env-at-the-code-root)): `PLANE_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT_ID`, `PLANE_API_TOKEN`. The prefix and side label are the flags above, never env values.
+
+---
+
+## System structure
+
+**Canonical spine:** [`../WORKFLOW.md` → System structure self-review](../WORKFLOW.md#system-structure-self-review--before-human-approval). This section is the **Binding** — what counts as structural on this side, and how to render. It may **narrow** the spine, never skip the agent pass, the render, or approval before `COMPLETED`.
+
+**Structural for this side** (opens the gate; a project narrows the list in [`CUSTOM.md`](../CUSTOM.md)):
+- A service, module, or external integration **added or removed**.
+- A **dependency created or dropped** between existing components — a controller reaching a new service, a service taking a new client.
+- An entity added or removed, or a **relationship / cardinality** changed. A new column on an existing entity is **not** structural — it refreshes the schema and stops there.
+- A **seam** moved or collapsed: extracting a service, merging two, swapping a provider behind an interface.
+- **Not structural:** work inside one component the map draws as a single box — a new class in a layer, one service calling another in the same layer. Refresh that component's description if its job changed, and stop: the render could not show it.
+
+**Render:** modules from the Mermaid fence in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md); entities from `../schema.dbml` after regenerating it (`../STACK.md` → **Schema diagram**). Which viewer to use is named in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md) → Entities — don't restate it here.
+
+---
+
+## SESSION_LOG Protocol
+
+**Canonical:** [`../WORKFLOW.md` → SESSION_LOG Protocol](../WORKFLOW.md#session_log-protocol) (the three log-triggers, the template, and the consolidation pointer). Local template in [`SESSION_LOG.md`](./SESSION_LOG.md).
+
+---
+
+## Documentation Update Protocol
+
+**Canonical:** [`../WORKFLOW.md` → Documentation Update Protocol](../WORKFLOW.md#documentation-update-protocol). In short: update the affected `CLAUDE.md` section; **deployment/infra** decisions → `infra/INFRA.md` if `infra/` exists (else this side's `README.md`); a local rule for how the workflow runs → [`../CUSTOM.md`](../CUSTOM.md), never an edit to a managed file; one every project should have → also [`WORKFLOW_CHANGELOG.md`](../WORKFLOW_CHANGELOG.md).
+
+<!-- WORKFLOW-BLOCK:END -->
+
+---
+
+## Scope in this project
+
+> _One engineering side, single tier. There is no other engineering side, and no `product/`, `infra/` or `legal/` workspace — so no cross-side peers and no `INTERFACE.md`._
+
+- **Code paths** sit at the repo root (`action.yml`, `src/`, `schema/`, `dist/`, …) because GitHub requires `action.yml` and `dist/` there; `backend/` holds docs only. The list: [`../STACK.md`](../STACK.md) → Code paths.
+- **Upstream input:** the spec is [`BRIEF.md`](./BRIEF.md) — what to build, the constraints and the acceptance criteria the owner's release check uses. Where the brief is silent, **ask; don't guess** ([`ARCHITECT.md` → Working from the brief](./ARCHITECT.md#working-from-the-brief)).
+- **Deployment / release:** CI config (`.github/workflows/`) is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing and publishing to the Marketplace are the owner's commands** — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
 
 ---
 
@@ -107,21 +156,6 @@ What the schema cannot express:
 **Conventions:**
 - The schema is versioned in its file name and its `schema` field (`review-record/v1`). A breaking change is a new version, never an edit to v1.
 - No identifiers are minted: the record carries the repo's own (`owner/name`, PR number, `task_ref`).
-
----
-
-## System structure
-
-**Canonical spine:** [`../WORKFLOW.md` → System structure self-review](../WORKFLOW.md#system-structure-self-review--before-human-approval). This section is the **Binding** — what counts as structural on this side, and how to render. It may **narrow** the spine, never skip the agent pass, the render, or approval before `COMPLETED`.
-
-**Structural for Backend** (opens the gate):
-- An entry point (Action, CLI) or a core module **added or removed**.
-- A **dependency created or dropped** between components — an entry point reaching a new module, the core taking a new client.
-- A new **outside service** (any API beyond GitHub's Checks API and the Repos compare read).
-- A **seam** moved or collapsed — e.g. the GitHub client merged into the core, or the core starting to read env or files itself.
-- **Not structural:** work inside one component — a new helper in the formatter, a new field in the summary table.
-
-**Render:** modules from the Mermaid fence in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md). No entity diagram (`../STACK.md` → Schema diagram: *no data model yet*).
 
 ---
 
@@ -210,18 +244,6 @@ Quick orientation:
 - Unit tests for the core with a mocked GitHub client; schema tests against fixture records; one test asserting no path concludes `failure`.
 - Every test is seen **red first** (brief §5.7).
 - Run: `npm test`.
-
----
-
-## SESSION_LOG Protocol
-
-**Canonical:** [`../WORKFLOW.md` → SESSION_LOG Protocol](../WORKFLOW.md#session_log-protocol) (the three log-triggers, the template, and the consolidation pointer). Local template in [`SESSION_LOG.md`](./SESSION_LOG.md).
-
----
-
-## Documentation Update Protocol
-
-**Canonical:** [`../WORKFLOW.md` → Documentation Update Protocol](../WORKFLOW.md#documentation-update-protocol). In short: update the affected `CLAUDE.md` section; **deployment / release** decisions → this side's `README.md` (no `infra/`); **reusable-convention** changes → [`WORKFLOW_CHANGELOG.md`](../WORKFLOW_CHANGELOG.md) for upstreaming.
 
 ---
 
