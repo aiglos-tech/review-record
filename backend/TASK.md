@@ -30,8 +30,11 @@ _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. T
 
 ### Next: testing — the real run, once all the above is done
 
-1. TASK-006 · SPEC · — (agent+human, no source; on the finished code; its `\|` fold is TASK-019's reproduction)
-2. TASK-019 · BUILD · — (after TASK-006: fix only if the real page splits the cell)
+1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028 on the real page after it lands)
+2. TASK-028 · BUILD · alongside TASK-006 (TASK-006 holds no source)
+3. TASK-019 · BUILD · — (after TASK-028: same `cell()`)
+
+_Order changed 2026-11-27 (TASK-006 step 3): TASK-028 filed from the real run's `&amp;` in a ref URL, placed before TASK-019, which now drops a backslash rather than splitting a cell. Keep holding the v1 tag until both land and TASK-006 re-checks._
 
 _Moved 2026-11-25 on the owner's word: the real run is testing, done when all build work is finished._
 
@@ -48,13 +51,45 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ## TODO
 
+### TASK-028: A ref URL with `&` must link to the right address on the check page
+**Status:** TODO  
+**Priority:** High  
+**Duration:** 1–2 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** A carded finding's issue URL containing `&` shows and links as written on the check page; today it shows `&amp;` and points at the wrong address.  
+**Source:** TASK-006 (real run, 2026-11-27, PR aiglos-tech/review-record-test#1)  
+**Questions:** none  
+**Review:** —
+
+**Description:** Hit on the real run. The record's `ref` `https://github.com/aiglos-tech/review-record-test/issues?q=is%3Aopen&label=bug` displays on the check page as `…?q=is%3Aopen&amp;label=bug`. `cell()` in `src/core/to-check-run.ts` escapes every `&` to `&amp;` (TASK-010, so a reviewer's `<img>` shows as text). GitHub decodes the entity in plain text, which is why the reason "text with < > & must show as written" displays correctly, but **not inside an autolinked URL**: there the entity stays literal, so the text is wrong and the link carries `amp;label=bug`. A card or issue URL with a query string is a normal `ref` (BRIEF §2.1's example form), and BRIEF §2.2 shows it for every unfixed finding.
+
+**Technical Constraints:** no new dependency. Keep TASK-010's guarantee: `<` and `>` are still escaped, so no record text becomes markup. The `&`-first order still holds, so the entities `cell()` makes are not escaped twice. The fenced JSON in `output.text` stays unescaped. Clip still comes before escaping.
+
+**Files and ordered work steps:**
+1. `test/to-check-run.test.ts`, next to the escaping test (the one asserting `| material | carded | &lt;b&gt;VOVO-1 | …`, around line 213): a carded finding with `ref` `https://example.com/issues?q=a&label=bug` → the summary row contains `https://example.com/issues?q=a&label=bug` (raw `&`). And a summary written as `&lt;b&gt;` literally → shows as written, so the row contains `&amp;lt;b&amp;gt;`. Seen red first (the first assertion fails today).
+2. `src/core/to-check-run.ts` → `cell()`: escape `&` only where it would start a character reference — followed by `#digits;`, `#x hex;` or `name;` — instead of every `&`. A bare `&` is not markup and GitHub shows it as written, in text and in URLs. Update the comment above `cell()` (why: an entity is not decoded inside an autolink).
+3. `npm test`, `npm run typecheck`, `npm run build` (refreshes `dist/`).
+
+**Acceptance Criteria:**
+- [ ] The new test is seen red, then green.
+- [ ] A `ref` URL with `&` appears in the summary with a raw `&`; record text that spells an entity (`&lt;`) still shows as written; `<` and `>` are still escaped.
+- [ ] `dist/` rebuilt; the existing escaping tests (TASK-010) still pass unchanged.
+- [ ] Re-checked on the real page by TASK-006 after the owner pushes and re-pins.
+
+**Review tier:** high — `cell()` is the guard that keeps record text from becoming markup on the check page (TASK-010).
+
+**References:** TASK-006 checkpoint 2026-11-27; TASK-010; BRIEF §2.1, §2.2.
+
+---
+
 ### TASK-019: A backslash before a pipe must not split a check-page table cell
 **Status:** TODO  
 **Priority:** Low  
 **Duration:** 1–2 hours  
 **Category:** Backend  
-**Depends On:** TASK-006  
-**Summary:** Record text ending a word with a backslash before a pipe (`a\|b`) stays in one table cell on the check page, as `cell()`'s comment promises.  
+**Depends On:** TASK-006, TASK-028  
+**Summary:** A backslash before a pipe in record text (`a\|b`) shows on the check page as written, in one table cell; today GitHub drops the backslash.  
 **Ready:** 2026-11-25 @ 8f4b622 — re-checked after batch C: `cell()` unchanged (`&`, `<`, `>`, then `|`); TASK-022 added one more `cell()` call site. Earlier: code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
 **Source:** TASK-010 review (card — breaks the promise in `cell()`'s comment; owner accepted at the TASK-016 review stop)  
 **Questions:** none  
@@ -65,6 +100,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: TASK-006 already carries the exact reproduction, as its TASK-002 fold: a finding whose summary contains `\|`, checked on the real check page. So step 1 is TASK-006's observation, not a separate run. **Depends On TASK-006, decided here (cheap to undo):** no extra step for the owner, and the card is Low.
 - Untested: whether GitHub's table parser treats `\\|` as a delimiter. The GFM spec text and cmark-gfm's row splitter can be read either way, which is why the card asks for the real renderer.
 - after TASK-006: if the cell stays whole there, close this card as *not reproduced*, citing TASK-006's check URL. Otherwise steps 2–4 stand as written.
+- **TASK-006 result, 2026-11-27 (PR aiglos-tech/review-record-test#1):** the split is **not reproduced** — the row keeps four cells. But the summary `a \| b` displays as `a | b`: the backslash the reviewer wrote is dropped, which breaks the same promise ("shows it as written"). Step 3's `&#92;` escape fixes that too (`&#92;\|` renders `\|`). So the card stays, retargeted: step 1 is done (above); step 2's test asserts the backslash survives as `&#92;` and the row keeps four cells. After TASK-028, which edits the same `cell()`.
 
 **Description:** `cell()` in `src/core/to-check-run.ts` escapes `|` as `\|`. Text that already has a backslash before the pipe (`a\|b`) becomes `a\\|b`; per the reviewer, GFM reads `\\` as an escaped backslash and the `|` as a cell delimiter, so the row gains a column. **Premise not yet run:** reproduce it first, on GitHub's real renderer (TASK-006's PR, or `gh api markdown` with `mode: gfm` — a read, under Read-only ops only if listed there; otherwise ask the owner to run it).
 
@@ -88,14 +124,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ## IN_PROGRESS
 
-_None._
-
----
-
-## BLOCKED
-
 ### TASK-006: Real run on a private test pull request
-**Status:** BLOCKED  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 1–2 hours  
 **Category:** Integration  
@@ -129,6 +159,12 @@ _None._
 - 2026-11-26: read route decided by the owner: a plain `gh auth login` (as `STACK.md` → Read-only ops says), for speed. Rejected for now: the workstation's `ops` switch + `ops-read` (no check-runs query exists). Filed `~/workspace/workstation/infra/inbox/review-record-20261126-01.md`: a `gh checks <sha>` read, analysed for security first, and the owner's goal that the workstation also carry secure writes (e.g. creating a repo). Answer comes in that repo's `infra/outbox/` under the same name. It does not block this card.
 - 2026-11-26: the owner stopped `gh auth login` partway (a broad token any agent running as them could use); nothing was stored (`gh auth status`: not logged in, `~/.config/gh/` empty). Found: global `credential.helper store` with a plain-text `~/.git-credentials` (contents not read). Owner decisions: GitHub steps go through the workstation's `ops` switch with a project-scoped token; **agents never `git push`** — the owner pushes. Filed `~/workspace/workstation/infra/inbox/review-record-20261126-02.md` (follows `-01`): an `aiglos-tech` ops project, a non-plain-text credential path for the owner's push, the check-runs read. **BLOCKED on its answer** in `infra/outbox/review-record-20261126-02.md`, or on the owner saying items 1–2 are in place; until the check-runs read exists, the owner pastes `gh pr checks` output. Resume at step 1.
 - 2026-11-27: this side now keeps `backend/inbox/`. Filed `~/workspace/workstation/infra/inbox/review-record-20261127-01.md` asking the workstation to answer `-01` and `-02` there; until it has write access to that directory, look for the answers in its `infra/outbox/`.
+- 2026-11-27: consumed the workstation's answers (`infra/outbox/review-record-20261126-01.md`, `-02.md`, both `NEEDS OWNER` for the check-runs read only). **Unblocked.** Steps 1–2 done by the owner in the browser, no token minted: `aiglos-tech/review-record` is private, Actions → Access = "Accessible from repositories in the 'aiglos-tech' organization", `main` pushed over SSH (`origin` = `git@github.com:aiglos-tech/review-record.git`; `origin/main` at 1bfa973). Not verified by a read: this machine has no `gh` login, by the owner's choice. **Verification route changed:** the owner pastes `gh pr checks` output or the check page's text and URL, and sends screenshots; the agent reads nothing from GitHub until the workstation's check-runs read (its TASK-046) exists. The test repo and its PR are the owner's to create in the browser. Next: step 3, once the owner names the test repo.
+- 2026-11-27: test repo decided by the owner: a new private `aiglos-tech/review-record-test` (the brief names vovo-spaces or agada-tech-platform, but a private action is shared only inside its organisation; a fresh repo copies no product code). Added `.claude/settings.json` denying `git push` (bare, with arguments, and `git -C <dir> push`), from the workstation's harness binding. The Action is pinned to `1bfa973b06ab1bcea98ca58599889b573d64bf5a` (`origin/main`). Step 3 runs as the TASK-022 flow, since a record cannot name the commit that contains it: a code commit, then the record alone with `head_sha` = that commit. One record carries the folds (`\|`, `Missing alt on <img>`, `&` in a `ref` URL). Step 3a given: create the repo, add the workflow on `main`.
+- 2026-11-27: step 3a done. `aiglos-tech/review-record-test` created (private, README), cloned to `~/workspace/review-record-test`; `main` = 8d1922c "Add the review-record check", pushed. Verified by reading the committed file (`git show HEAD:.github/workflows/review-record.yml`): `on: pull_request`, `checks: write` + `contents: read`, checkout then `aiglos-tech/review-record@1bfa973b…`. Step 3b given: a code commit on branch `test-run`.
+- 2026-11-27: step 3b done. `test-run` = b6c5b053a6b1b77e795435c0124bc8cca59b1768 "Add hello.txt" (only `hello.txt`), pushed (`origin/test-run` matches). checked: the step-3c record (`head_sha` = b6c5b05, PR #1, `$schema` set, folds `\|`, `Missing alt on <img>`, `&` in a `ref` URL) — `node dist/cli/index.js validate`, `valid`. Step 3c given: commit the record alone, push, open the PR. Expect success, no stale warning, the "only later change is the record file" line.
+- 2026-11-27: step 3c, first read (owner's screenshot of https://github.com/aiglos-tech/review-record-test/pull/1). PR #1 open, `test-run` → `main`, 2 commits: b6c5b05 "Add hello.txt", 5bc9892 "Add the review record" (head, green tick). "All checks have passed — 2 successful checks": the workflow job "review-record / review-record (pull_request)" successful in 7s, and the check run shown under the same suite with title "2 rounds · 1 material (1 fixed) · 3 advisory · 1/1 que…" — success, never failed. Not yet seen: the summary table (stale line, the folds). Asked for the check run's details page.
+- 2026-11-27: step 3 result (owner pasted the check run page's text, PR #1, check "GitHub Actions / review-record", succeeded). **Pass:** conclusion success; title "2 rounds · 1 material (1 fixed) · 3 advisory · 1/1 questions answered"; **no stale warning**, and the line "Reviewed commit b6c5b05…; the only later change is the record file." (TASK-022 fold: pass); table rows as recorded; `Missing alt on <img>` and the reason "text with < > & must show as written." display as written (TASK-010 fold: pass); the row after them is visible; the `\|` row keeps four cells (TASK-002 fold: no split); `output.text` holds the record unchanged. **Fail:** the carded finding's `ref` shows `…issues?q=is%3Aopen&amp;label=bug`: `cell()` escapes `&` to `&amp;`, which GitHub decodes in text but not inside an autolinked URL. Filed TASK-028. **Also seen:** the summary `a \| b` displays as `a | b`, its backslash dropped (TASK-019 updated). Steps 4–5 go on at the same pin; after TASK-028 lands and is pushed, the owner re-pins and pushes once more, and the `&` criterion is re-checked here.
 
 **Acceptance Criteria:**
 - [ ] Success, stale-warning and both neutral outcomes seen on a real private PR. URLs recorded here (§5.9).
@@ -142,6 +178,9 @@ _None._
 
 ---
 
+## BLOCKED
+
+_None._
 
 ---
 
