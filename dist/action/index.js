@@ -46122,6 +46122,9 @@ const EMBEDDED_NOTE = "Table truncated — the full record is in the check's det
 const ATTESTED = 'Attested by this repository, not proven.';
 // The `&` of `&name;`, `&#123;` or `&#x7b;`: the forms Markdown decodes as entities.
 const CHARACTER_REFERENCE_START = /&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)/g;
+// A `\` followed by ASCII punctuation, the only place Markdown reads it as an
+// escape, or ending the value, where a caller may put punctuation after it.
+const ESCAPING_BACKSLASH = /\\(?=[!-/:-@[-`{-~]|$)/g;
 // Record text is untrusted and lands in Markdown: a `|` would split a table
 // cell and a line break would end the row, so both are neutralised. GitHub
 // renders HTML in Markdown too, so a reviewer's `<details>` or `<img>` would
@@ -46133,8 +46136,13 @@ const CHARACTER_REFERENCE_START = /&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za
 // Only an `&` that would start a character reference is escaped: GitHub does not
 // decode an entity inside an autolinked URL, so `&amp;` in a ref's query string
 // would show literally and break the link (TASK-028). A bare `&` is not markup.
-// A backslash becomes an entity too, before the `|` escape adds its own: next to
-// that escape, GitHub drops a reviewer's `\` from `a\|b` (TASK-019).
+// A backslash before punctuation becomes an entity, before the `|` escape adds
+// its own: Markdown would read it as an escape and drop it, as GitHub does with
+// a reviewer's `a\|b` (TASK-019). Any other backslash is literal in Markdown, so
+// it stays raw: an entity would show as `&#92;` inside a reviewer's backticks
+// (TASK-030). This runs after `<` and `>`, so `\<` sees the `&` of `&lt;`. A raw
+// `\` left is always followed by a non-punctuation character of the same cell,
+// so it cannot pair with the `\|` or with punctuation a caller appends.
 function cell(value) {
     const flat = value.replace(/\r\n|\r|\n/g, ' ');
     const clipped = flat.length > MAX_CELL ? `${flat.slice(0, MAX_CELL)}…` : flat;
@@ -46142,7 +46150,7 @@ function cell(value) {
         .replace(CHARACTER_REFERENCE_START, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/\\/g, '&#92;')
+        .replace(ESCAPING_BACKSLASH, '&#92;')
         .replace(/\|/g, '\\|');
 }
 function plural(n, word) {

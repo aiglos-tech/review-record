@@ -30,7 +30,11 @@ _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. T
 
 ### Next: testing — the real run, once all the above is done
 
-1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028 and TASK-019 on the real page after the owner pushes and re-pins)
+1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028, TASK-019 and TASK-030 on the real page after the owner pushes and re-pins)
+
+_TASK-030 closed 2026-11-27: approved and committed; carded nothing. Its real-page check is on TASK-006. All three `cell()` fixes have landed, so the owner can push and re-pin the test repo._
+
+_Order changed 2026-11-27: owner chose TASK-030's rule; it moves from Later to here, so one re-pin of the test repo re-checks all three `cell()` fixes. Keep holding the v1 tag until it lands._
 
 _Batch E (TASK-029) closed 2026-11-27: TASK-028 and TASK-019 committed. TASK-030 filed from its review stop, under Later._
 
@@ -50,34 +54,61 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ### Later
 
-1. TASK-030 · SPEC · — (placement to confirm; owner picks the backslash rule first)
+_None._
 
 ---
 
 ## TODO
 
 ### TASK-030: A backslash inside a reviewer's backticks shows as written on the check page
-**Status:** TODO  
+**Status:** COMPLETED  
+**Completed:** 2026-11-27  
 **Priority:** Low  
 **Duration:** 1–2 hours  
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A backslash in record text that is not before a pipe (e.g. in a reviewer's `` `a\d+` ``) shows on the check page as written; since TASK-019 it shows `&#92;` inside a code span.  
+**Ready:** 2026-11-27 @ b3615ad — SPEC checked the card against that commit  
 **Source:** TASK-019 review (verdict *card (d)*, design change; owner's approve of batch TASK-029, 2026-11-27)  
 **Questions:** none  
-**Review:** —
+**Review:** code-review (medium) — 1 material / 4 advisory, 2 rounds
 
 **Description:** TASK-019 made `cell()` in `src/core/to-check-run.ts` turn every `\` into `&#92;`, so `a\|b` keeps its backslash. GFM does not decode entities inside a code span, so a backslash a reviewer writes inside backticks (a regex, a path) now shows as `&#92;`. Same class as TASK-010's trade-off for `<` and `>`, but backslashes are commoner in code. Proposed: escape only a run of backslashes directly before a pipe (`/\\+(?=\|)/`, each one to `&#92;`), leaving other backslashes raw.
 
 **Premise to weigh in SPEC before stamping:** outside a code span, a raw backslash before ASCII punctuation is a GFM escape (`a\\b` shows `a\b`, `\*` shows `*`), so the narrower rule brings those cases back to "dropped backslash" while fixing code spans; the current rule is right outside code spans and wrong inside them. The owner chooses which to favour, or a rule that covers both (e.g. `&#92;` only before punctuation and outside backtick runs). The cross-task review's invariant (the only `\` left in output is the one in `\|`) no longer holds under the narrower rule; re-check that no `\` can pair with the pipe escape.
 
 **Technical Constraints:** no new dependency; TASK-010 and TASK-028 guarantees unchanged; clip before escaping; `output.text` unescaped.
+**Readiness (SPEC, 2026-11-27 @ b3615ad):**
+- checked: `cell()` is `src/core/to-check-run.ts` (after the TASK-010/028/019 comment); its steps are `CHARACTER_REFERENCE_START` → `&amp;`, `<`, `>`, every `\` → `&#92;`, then `|` → `\|`. The TASK-019 test is `test/to-check-run.test.ts:254` (`a&#92;\|b`). Suite green at HEAD — `npx vitest run`, 9 files, 237 tests.
+- checked, three rules rendered in a table cell by a CommonMark renderer (markdown-it 14.1.0 in the scratchpad, `linkify` on — a stand-in for GitHub's cmark-gfm; backslash escapes and entities-in-code-spans are CommonMark spec, common to both):
 
-**Files and ordered work steps:** (to confirm in SPEC) 1. `test/to-check-run.test.ts`: a summary `` use `a\d+` `` keeps its backslash raw in the row; `a\|b` still gives `a&#92;\|b`; seen red first. 2. `src/core/to-check-run.ts` → `cell()`: the chosen rule, comment updated. 3. `npm test`, `npm run typecheck`, `npm run build`.
+| Input | **now** (every `\`) | **narrow** (`\` before `\|` only) | **before punctuation** |
+|---|---|---|---|
+| ``use `a\d+` `` | `a&#92;d+` in code ✗ | `a\d+` ✓ | `a\d+` ✓ |
+| `` `C:\Users\x` `` | `C:&#92;Users&#92;x` ✗ | ✓ | ✓ |
+| `a\|b` | ✓ | ✓ | ✓ |
+| `a\*b` | ✓ | `a*b` ✗ | ✓ |
+| `a\\b` | ✓ | `a\b` ✗ | ✓ |
+| `\<b>` | ✓ | `&lt;b>` ✗ | ✓ |
+| `` `x\|y` `` | `x&#92;\|y` ✗ | ✗ | ✗ |
+
+  Every case kept a two-cell row. **before punctuation** = turn a backslash into `&#92;` only where the next character is ASCII punctuation (`/\\(?=[!-\/:-@[-`{-~])/g`; the scratch run used the equivalent run form, same outputs), which is exactly where Markdown reads a backslash as an escape; anywhere else a backslash is literal and is left raw. It is right in every case the other two get right, and fails only a backslash before punctuation **inside** backticks (a regex's `\.` or `\(`), which every rule fails.
+- checked: the exact outputs step 1 names (`node -e`, scratch): `` use `a\d+` here `` and `` `C:\Users\x` `` unchanged; `a\*b` → `a&#92;*b`; `a\\b` → `a&#92;\b`; `\<b>` → `&#92;&lt;b&gt;`; `a\|b` → `a&#92;\|b`.
+- checked: the pairing invariant holds under **before punctuation**: any raw `\` left is followed by a non-punctuation character, and `|` is punctuation, so no raw `\` can meet the pipe escape.
+- untested: GitHub's own renderer (User-run); TASK-006 re-checks on the real page.
+- **Decided by the owner 2026-11-27: *before punctuation*** (recommended). Rejected: *now* (code spans show `&#92;`), *narrow* (prose drops backslashes and `\<b>` shows `&lt;b>`), and detecting backtick spans in `cell()` (fixes the last row, but a wrong guess would let `<details>` through as markup, which TASK-010 forbids).
+
+
+**Files and ordered work steps:**
+1. `test/to-check-run.test.ts`, beside the TASK-019 test (line 254, `a&#92;\|b`): one row per case of the readiness table — `` use `a\d+` here `` and `` `C:\Users\x` `` keep their backslashes raw; `a\*b` → `a&#92;*b`; `a\\b` → `a&#92;\b` (only the first backslash is before punctuation; it displays `a\\b`); `\<b>` → `&#92;&lt;b&gt;`; `a\|b` still `a&#92;\|b`; each row keeps four cells. Seen red first (the two code-span rows fail today).
+2. `src/core/to-check-run.ts` → `cell()`: replace `.replace(/\\/g, '&#92;')` with: each backslash whose next character is ASCII punctuation, another backslash included, to `&#92;` (`/\\(?=[!-\/:-@[-`{-~])/g`, as a named constant beside `CHARACTER_REFERENCE_START`). Same place in the chain: after `<`/`>`, before `|`, so `&lt;` and `\|` count as the punctuation that follows. Update the TASK-019 sentence of the comment: why only before punctuation (that is where Markdown reads `\` as an escape; elsewhere it is literal, and an entity would show inside a reviewer's backticks), and that a raw `\` left can never meet the pipe escape.
+3. `npm test`, `npm run typecheck`, `npm run build`.
 
 **Acceptance Criteria:**
-- [ ] The rule the owner chose is in `cell()`, with tests seen red then green.
-- [ ] Re-checked on the real page (TASK-006's PR or its successor).
+- [x] *Before punctuation* is in `cell()`, with the step-1 tests seen red, then green; the TASK-010, TASK-028 and TASK-019 tests unchanged.
+- [ ] Re-checked on the real page (TASK-006's PR or its successor). **Held by TASK-006** (its plan line): it needs the owner's push and re-pin, so it waits there rather than parking this card.
+
+**Build (2026-11-27):** step-1 rows red on `use \`a\d+\` here`, `` `C:\Users\x` `` and `a\\b` (the rest already passed), green after step 2. **Spec correction from the review:** *before punctuation* alone dropped a backslash that **ends** a cell when the caller appends punctuation (the overview row's `tier high\` → `high\)`, an escape). The regex also matches a `\` at the end of the value (`|$`); test *keeps a backslash that ends a cell* seen red (`high\)`), then green. A cut cell ends in `…`, not punctuation, so it needs nothing. Left: a `\` before punctuation inside backticks (`` `a\.b` ``, `` `C:\Users\` ``) shows `&#92;` — the trade-off the owner accepted above (*drop*, intended); only one caller-punctuation site is tested (*drop*, same regex at every site).
 
 **References:** TASK-019 review; TASK-029 cross-task review; TASK-010.
 

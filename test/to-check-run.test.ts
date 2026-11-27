@@ -257,6 +257,33 @@ describe('toCheckRun', () => {
     expect(row?.replace(/\\./g, '').split('|')).toHaveLength(6);
   });
 
+  // GFM does not decode entities inside a code span, so a backslash Markdown
+  // would read literally anyway stays raw; one before punctuation is an escape
+  // and must become an entity to show (TASK-030).
+  it.each([
+    ['use `a\\d+` here', 'use `a\\d+` here'],
+    ['`C:\\Users\\x`', '`C:\\Users\\x`'],
+    ['a\\*b', 'a&#92;*b'],
+    ['a\\\\b', 'a&#92;\\b'],
+    ['\\<b>', '&#92;&lt;b&gt;'],
+    ['a\\|b', 'a&#92;\\|b'],
+  ])('escapes a backslash only before punctuation: %s', async (summary, expected) => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [{ severity: 'advisory', summary, status: 'fixed' }],
+    })), TARGET);
+    const row = run.output.summary.split('\n').find((line) => line.startsWith('| advisory |'));
+    expect(row).toBe(`| advisory | fixed | — | ${expected} |`);
+    expect(row?.replace(/\\./g, '').split('|')).toHaveLength(6);
+  });
+
+  it('keeps a backslash that ends a cell, though the caller puts punctuation after it', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      reviewer: { name: 'R', kind: 'ai', tier: 'high\\' },
+    })), TARGET);
+    // Raw, the `)` the overview row adds after the tier would make `\)` an escape.
+    expect(run.output.summary).toContain('| Reviewer | R (ai, tier high&#92;) |');
+  });
+
   it('never cuts a long cell inside an entity', async () => {
     const run = toCheckRun(await loadShape(withSha(HEAD, {
       findings: [{ severity: 'advisory', summary: '<'.repeat(2_000), status: 'fixed' }],
