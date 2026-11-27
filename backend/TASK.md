@@ -86,8 +86,16 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 
 
+## IN_PROGRESS
+
+_None._
+
+---
+
+## BLOCKED
+
 ### TASK-006: Real run on a private test pull request
-**Status:** TODO  
+**Status:** BLOCKED  
 **Priority:** High  
 **Duration:** 1–2 hours  
 **Category:** Integration  
@@ -116,6 +124,11 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 **Readiness (SPEC, 2026-11-25):** not checked. Every step is the owner's (repo creation, settings, pushes), and the account name is still open. after TASK-013: the valid record in step 3 must use `fixed | carded | dropped` with `ref` and `reason`. Print it from `test/fixtures/brief-example.json` with `head_sha` set to the PR head. Run this card last, on the finished code (Plan).
 
+**Runbook checkpoints (SPEC, 2026-11-26):**
+- Started 2026-11-26 @ 3dfa83f. Pre-checks: no git remote; `gh` not logged in on this machine, so the owner's `gh auth login` comes first (credentials are the owner's). Verification reads are only those in `STACK.md` → Read-only ops.
+- 2026-11-26: read route decided by the owner: a plain `gh auth login` (as `STACK.md` → Read-only ops says), for speed. Rejected for now: the workstation's `ops` switch + `ops-read` (no check-runs query exists). Filed `~/workspace/workstation/infra/inbox/review-record-20261126-01.md`: a `gh checks <sha>` read, analysed for security first, and the owner's goal that the workstation also carry secure writes (e.g. creating a repo). Answer comes in that repo's `infra/outbox/` under the same name. It does not block this card.
+- 2026-11-26: the owner stopped `gh auth login` partway (a broad token any agent running as them could use); nothing was stored (`gh auth status`: not logged in, `~/.config/gh/` empty). Found: global `credential.helper store` with a plain-text `~/.git-credentials` (contents not read). Owner decisions: GitHub steps go through the workstation's `ops` switch with a project-scoped token; **agents never `git push`** — the owner pushes. Filed `~/workspace/workstation/infra/inbox/review-record-20261126-02.md` (follows `-01`): an `aiglos-tech` ops project, a non-plain-text credential path for the owner's push, the check-runs read. **BLOCKED on its answer** in `infra/outbox/review-record-20261126-02.md`, or on the owner saying items 1–2 are in place; until the check-runs read exists, the owner pastes `gh pr checks` output. Resume at step 1.
+
 **Acceptance Criteria:**
 - [ ] Success, stale-warning and both neutral outcomes seen on a real private PR. URLs recorded here (§5.9).
 - [ ] The job never shows as failed in any run.
@@ -128,16 +141,6 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ---
 
-
-
-
-
-## IN_PROGRESS
-
-
-## BLOCKED
-
-_None._
 
 ---
 
