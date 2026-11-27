@@ -46133,6 +46133,8 @@ const CHARACTER_REFERENCE_START = /&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za
 // Only an `&` that would start a character reference is escaped: GitHub does not
 // decode an entity inside an autolinked URL, so `&amp;` in a ref's query string
 // would show literally and break the link (TASK-028). A bare `&` is not markup.
+// A backslash becomes an entity too, before the `|` escape adds its own: next to
+// that escape, GitHub drops a reviewer's `\` from `a\|b` (TASK-019).
 function cell(value) {
     const flat = value.replace(/\r\n|\r|\n/g, ' ');
     const clipped = flat.length > MAX_CELL ? `${flat.slice(0, MAX_CELL)}…` : flat;
@@ -46140,6 +46142,7 @@ function cell(value) {
         .replace(CHARACTER_REFERENCE_START, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
+        .replace(/\\/g, '&#92;')
         .replace(/\|/g, '\\|');
 }
 function plural(n, word) {

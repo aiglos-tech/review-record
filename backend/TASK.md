@@ -30,10 +30,9 @@ _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. T
 
 ### Next: testing — the real run, once all the above is done
 
-1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028 on the real page after it lands)
-2. TASK-029 · BUILD · alongside TASK-006 (batch: TASK-028, TASK-019; TASK-006 holds no source)
-3. TASK-028 · BUILD · — (in batch TASK-029)
-4. TASK-019 · BUILD · — (in batch TASK-029, after TASK-028: same `cell()`)
+1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028 and TASK-019 on the real page after the owner pushes and re-pins)
+
+_Batch E (TASK-029) closed 2026-11-27: TASK-028 and TASK-019 committed. TASK-030 filed from its review stop, under Later._
 
 _Order changed 2026-11-27 (TASK-006 step 3): TASK-028 filed from the real run's `&amp;` in a ref URL, placed before TASK-019, which now drops a backslash rather than splitting a cell. Keep holding the v1 tag until both land and TASK-006 re-checks._
 
@@ -48,12 +47,44 @@ _(Answered 2026-11-25, see above.) **Hold the v1 tag** until the master answers 
 _Order changed 2026-11-25 (after TASK-012): TASK-014 placed second, behind the Critical schema change._
 _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 move from SPEC to BUILD; TASK-006 (the real run) runs last, so it tests the finished code._
 
+
+### Later
+
+1. TASK-030 · SPEC · — (placement to confirm; owner picks the backslash rule first)
+
 ---
 
 ## TODO
 
+### TASK-030: A backslash inside a reviewer's backticks shows as written on the check page
+**Status:** TODO  
+**Priority:** Low  
+**Duration:** 1–2 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** A backslash in record text that is not before a pipe (e.g. in a reviewer's `` `a\d+` ``) shows on the check page as written; since TASK-019 it shows `&#92;` inside a code span.  
+**Source:** TASK-019 review (verdict *card (d)*, design change; owner's approve of batch TASK-029, 2026-11-27)  
+**Questions:** none  
+**Review:** —
+
+**Description:** TASK-019 made `cell()` in `src/core/to-check-run.ts` turn every `\` into `&#92;`, so `a\|b` keeps its backslash. GFM does not decode entities inside a code span, so a backslash a reviewer writes inside backticks (a regex, a path) now shows as `&#92;`. Same class as TASK-010's trade-off for `<` and `>`, but backslashes are commoner in code. Proposed: escape only a run of backslashes directly before a pipe (`/\\+(?=\|)/`, each one to `&#92;`), leaving other backslashes raw.
+
+**Premise to weigh in SPEC before stamping:** outside a code span, a raw backslash before ASCII punctuation is a GFM escape (`a\\b` shows `a\b`, `\*` shows `*`), so the narrower rule brings those cases back to "dropped backslash" while fixing code spans; the current rule is right outside code spans and wrong inside them. The owner chooses which to favour, or a rule that covers both (e.g. `&#92;` only before punctuation and outside backtick runs). The cross-task review's invariant (the only `\` left in output is the one in `\|`) no longer holds under the narrower rule; re-check that no `\` can pair with the pipe escape.
+
+**Technical Constraints:** no new dependency; TASK-010 and TASK-028 guarantees unchanged; clip before escaping; `output.text` unescaped.
+
+**Files and ordered work steps:** (to confirm in SPEC) 1. `test/to-check-run.test.ts`: a summary `` use `a\d+` `` keeps its backslash raw in the row; `a\|b` still gives `a&#92;\|b`; seen red first. 2. `src/core/to-check-run.ts` → `cell()`: the chosen rule, comment updated. 3. `npm test`, `npm run typecheck`, `npm run build`.
+
+**Acceptance Criteria:**
+- [ ] The rule the owner chose is in `cell()`, with tests seen red then green.
+- [ ] Re-checked on the real page (TASK-006's PR or its successor).
+
+**References:** TASK-019 review; TASK-029 cross-task review; TASK-010.
+
+---
 ### TASK-029: Batch E — the check page shows `&` and `\` as written
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-27  
 **Priority:** High  
 **Duration:** 2–3 hours  
 **Category:** Backend  
@@ -61,7 +92,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Summary:** Builds TASK-028 then TASK-019 in one BUILD session, with one review stop: record text with `&` in a URL or a backslash before a pipe shows on the check page as written.  
 **Batch:** TASK-028, TASK-019  
 **Questions:** none  
-**Review:** —
+**Review:** members carry their own reviews (TASK-028, TASK-019: self-review high); cross-task review of `cell()` — 0 material / 1 advisory (dropped), 1 round
 
 **Description:** Both fixes from TASK-006's real run (step 3, 2026-11-27), in the order they must land: TASK-019's backslash escape goes into the `cell()` TASK-028 rewrites.
 - **Readiness (2026-11-27 @ 5eef360):** open cards 3, ready 2 (TASK-028 stamped now; TASK-019 re-stamped, its `Depends On` corrected). Left out: TASK-006 — `Actor: agent+human` and user-run steps; it is `IN_PROGRESS` but holds no source, so the batch's files are disjoint from it.
@@ -70,6 +101,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - **Approved by the owner 2026-11-27**, cap unchanged. Run with `ARCHITECT.md build TASK-029`.
 - **After *approve*:** the owner pushes `main` and re-pins the test repo's workflow to the new commit; TASK-006 re-checks the `&` link and the backslash on the real page.
 
+- **Outcome (approved 2026-11-27):** TASK-028 approved, committed c4208f0; TASK-019 approved, committed with this card. No user checks at the stop; both real-page checks stay on TASK-006. Verdicts: TASK-019's *card (d)* (a `\` in a reviewer's backticks shows `&#92;`) stood, as recommended, and is filed as TASK-030.
 ---
 
 ### TASK-028: A ref URL with `&` must link to the right address on the check page
@@ -116,7 +148,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-019: A backslash before a pipe must not split a check-page table cell
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-27  
 **Priority:** Low  
 **Duration:** 1–2 hours  
 **Category:** Backend  
@@ -1365,4 +1398,4 @@ One list, five cards: the members form a single dependency chain and share files
 
 ---
 
-_Last Updated: 2026-11-25_
+_Last Updated: 2026-11-27_

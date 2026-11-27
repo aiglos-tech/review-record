@@ -245,6 +245,18 @@ describe('toCheckRun', () => {
     expect(summary).toContain('| advisory | fixed | — | Typed &amp;lt;b&amp;gt; literally |');
   });
 
+  it('keeps a backslash before a pipe as written, in one cell', async () => {
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [{ severity: 'advisory', summary: 'a\\|b', status: 'fixed' }],
+    })), TARGET);
+    // GitHub drops a raw backslash before an escaped pipe; as an entity it shows.
+    const row = run.output.summary.split('\n').find((line) => line.startsWith('| advisory |'));
+    expect(row).toBe('| advisory | fixed | — | a&#92;\\|b |');
+    // Four cells: GFM pairs a backslash with the character after it, so once the
+    // pairs are removed only the row's own five delimiters are left.
+    expect(row?.replace(/\\./g, '').split('|')).toHaveLength(6);
+  });
+
   it('never cuts a long cell inside an entity', async () => {
     const run = toCheckRun(await loadShape(withSha(HEAD, {
       findings: [{ severity: 'advisory', summary: '<'.repeat(2_000), status: 'fixed' }],
