@@ -53,7 +53,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ## TODO
 
 ### TASK-029: Batch E — the check page shows `&` and `\` as written
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** High  
 **Duration:** 2–3 hours  
 **Category:** Backend  
@@ -73,7 +73,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-028: A ref URL with `&` must link to the right address on the check page
-**Status:** TODO  
+**Status:** COMPLETED  
+**Completed:** 2026-11-27  
 **Priority:** High  
 **Duration:** 1–2 hours  
 **Category:** Backend  
@@ -82,7 +83,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-27 @ 5eef360 — SPEC checked the card against that commit  
 **Source:** TASK-006 (real run, 2026-11-27, PR aiglos-tech/review-record-test#1)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review (high) — 0 material / 3 advisory, 1 round
 
 **Description:** Hit on the real run. The record's `ref` `https://github.com/aiglos-tech/review-record-test/issues?q=is%3Aopen&label=bug` displays on the check page as `…?q=is%3Aopen&amp;label=bug`. `cell()` in `src/core/to-check-run.ts` escapes every `&` to `&amp;` (TASK-010, so a reviewer's `<img>` shows as text). GitHub decodes the entity in plain text, which is why the reason "text with < > & must show as written" displays correctly, but **not inside an autolinked URL**: there the entity stays literal, so the text is wrong and the link carries `amp;label=bug`. A card or issue URL with a query string is a normal `ref` (BRIEF §2.1's example form), and BRIEF §2.2 shows it for every unfixed finding.
 
@@ -94,10 +95,10 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 3. `npm test`, `npm run typecheck`, `npm run build` (refreshes `dist/`).
 
 **Acceptance Criteria:**
-- [ ] The new test is seen red, then green.
-- [ ] A `ref` URL with `&` appears in the summary with a raw `&`; record text that spells an entity (`&lt;`) still shows as written; `<` and `>` are still escaped.
-- [ ] `dist/` rebuilt; the existing escaping tests pass, the one at `test/to-check-run.test.ts:230` updated as above (bare `&` raw) and no other.
-- [ ] Re-checked on the real page by TASK-006 after the owner pushes and re-pins.
+- [x] The new test is seen red, then green.
+- [x] A `ref` URL with `&` appears in the summary with a raw `&`; record text that spells an entity (`&lt;`) still shows as written; `<` and `>` are still escaped.
+- [x] `dist/` rebuilt; the existing escaping tests pass, the one at `test/to-check-run.test.ts:230` updated as above (bare `&` raw) and no other.
+- [ ] Re-checked on the real page by TASK-006 after the owner pushes and re-pins. — held by TASK-006 (no check at this review stop; approved in batch TASK-029, 2026-11-27).
 
 **Readiness (SPEC, 2026-11-27 @ 5eef360):**
 - checked: `cell()` is `src/core/to-check-run.ts:21`, escaping `&`, `<`, `>`, then `|`; every summary text goes through it (call sites at lines 71, 80, 83, 105, 110, 116, 130, 136, and `destinationOf`'s callers) — read.
@@ -106,6 +107,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - checked: the rule `&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)` on a scratch input (`node -e`): the ref URL stays raw; `Use &amp; not & | x` → `Use &amp;amp; not & \| x`; `<img src=x>` → `&lt;img src=x&gt;`; `AT&T;` → `AT&amp;T;`; `&#60;b&#x3e;` → `&amp;#60;b&amp;#x3e;`.
 - untested: that GitHub autolinks a raw `&` URL whole in a table cell. Only the real page shows it (`gh api markdown` is User-run); TASK-006 re-checks after the owner re-pins.
 
+**Build (batch TASK-029, member 1, 2026-11-27):** `Ready:` read `ready` in the listing — no re-check needed; no `after TASK-x` premises. Red: the new test and the updated `:230` assertion failed on the old `cell()` (2 failed / 27 passed); green after the fix: `npm test` 9 files, 236 passed; `npm run typecheck` clean; `npm run build` refreshed `dist/action` and `dist/cli`. Map check clean; no edge moved, so the structure gate does not open. Review advisories, all dropped: no test for a typed numeric entity (`&#65;`, `&#x41;`) — the regex covers it, checked at readiness; a ref whose query holds an entity-shaped `&name;` still shows `&amp;` — hypothetical, and unchanged from before; `a\&b` drops its backslash on GitHub — TASK-019's `&#92;` escape (next in this batch) covers every backslash.
+
 **Review tier:** high — `cell()` is the guard that keeps record text from becoming markup on the check page (TASK-010).
 
 **References:** TASK-006 checkpoint 2026-11-27; TASK-010; BRIEF §2.1, §2.2.
@@ -113,7 +116,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 ---
 
 ### TASK-019: A backslash before a pipe must not split a check-page table cell
-**Status:** TODO  
+**Status:** IN_PROGRESS  
 **Priority:** Low  
 **Duration:** 1–2 hours  
 **Category:** Backend  
@@ -122,7 +125,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Ready:** 2026-11-27 @ 5eef360 — re-checked for batch TASK-029 (below). Earlier, 2026-11-25 @ 8f4b622 — re-checked after batch C: `cell()` unchanged (`&`, `<`, `>`, then `|`); TASK-022 added one more `cell()` call site. Earlier: code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
 **Source:** TASK-010 review (card — breaks the promise in `cell()`'s comment; owner accepted at the TASK-016 review stop)  
 **Questions:** none  
-**Review:** —
+**Review:** self-review (high) — 0 material / 3 advisory, 2 rounds
 
 **Readiness (SPEC, 2026-11-25 @ 450a254):**
 - checked: the agent cannot reproduce this. `gh api markdown` is not in `STACK.md` → Read-only ops (only `gh pr checks`, `gh run view`, and a GET of `…/check-runs` are listed), so it is User-run. `gh` is not logged in on this machine either.
@@ -131,6 +134,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - after TASK-006: if the cell stays whole there, close this card as *not reproduced*, citing TASK-006's check URL. Otherwise steps 2–4 stand as written.
 - **TASK-006 result, 2026-11-27 (PR aiglos-tech/review-record-test#1):** the split is **not reproduced** — the row keeps four cells. But the summary `a \| b` displays as `a | b`: the backslash the reviewer wrote is dropped, which breaks the same promise ("shows it as written"). Step 3's `&#92;` escape fixes that too (`&#92;\|` renders `\|`). So the card stays, retargeted: step 1 is done (above); step 2's test asserts the backslash survives as `&#92;` and the row keeps four cells. After TASK-028, which edits the same `cell()`.
 - **Re-checked 2026-11-27 @ 5eef360 (batch TASK-029):** `Depends On` drops TASK-006 — it was there for the reproduction, which TASK-006's step 3 supplied; TASK-006 itself stays open for live re-checks, and would otherwise hold this card past the batch. checked: existing pipe tests `test/to-check-run.test.ts:176–177, 202–203, 230` hold no backslash in their input, so they are unchanged by step 3 — read. checked: with TASK-028's rule plus step 3, `a \| b` → `a &#92;\| b` (`node -e`, scratch). after TASK-028: step 3's `&#92;` is inserted after the `&` step, so TASK-028's rule never re-escapes it. untested: GitHub showing `&#92;\|` as `\|` in one cell — TASK-006 re-checks on the real page.
+- **Build (batch TASK-029, member 2, 2026-11-27):** `Ready:` read `stale (earlier members only)` in the listing: re-checked against `git diff refs/batch/TASK-029/base refs/batch/TASK-029/TASK-028 -- src/core/to-check-run.ts test/to-check-run.test.ts`. TASK-028 changed only the `&` step of `cell()` (now `CHARACTER_REFERENCE_START`, an `&` that starts a character reference) and the `:230` assertion; step 3's order (after `&`, before `|`) still holds: the `&#92;` it inserts comes after the `&` step, so it is never escaped twice. after TASK-028 premise run in the working tree: `cell()` at `src/core/to-check-run.ts:26`, working tree equal to the TASK-028 snapshot (`diff`, no output).
+- **Build result (2026-11-27):** red: the new test failed on the TASK-028 `cell()` (`a\\|b`, 1 failed / 29 passed); green after step 3: `npm test` 9 files, 237 passed; `npm run typecheck` clean; `npm run build` refreshed `dist/action` and `dist/cli` (only the `&#92;` line and its comment). Map check clean; no edge moved, so the structure gate does not open. Review: round 1, five lanes; round 2 on the fix (test only), none. Fixed (advisory): the test's cell count used a lookbehind that read the unfixed `a\\|b` as one cell, so only the `toBe` carried coverage; it now drops backslash pairs before counting, checked to give 7 parts on the old output and 6 on the new. Left, for the owner at the review stop: (1) **card (d), design change, owner decides** — a backslash inside a reviewer's own backtick code span now shows as `&#92;` (GFM does not decode entities in code spans); before it showed as written. Same class as the TASK-010 trade-off for `<`, `>`, `&`, but backslashes are more common in code (regexes, paths). Option: escape only backslash runs before a pipe (`/\\+(?=\|)/`), which keeps the fix and leaves other backslashes raw. Not done here: it changes the behaviour step 3 specifies. Scorers 75 / 40. (2) **drop** — a ref URL containing a raw `\` would carry `&#92;` in its autolink; real URLs percent-encode it.
 
 **Description:** `cell()` in `src/core/to-check-run.ts` escapes `|` as `\|`. Text that already has a backslash before the pipe (`a\|b`) becomes `a\\|b`; per the reviewer, GFM reads `\\` as an escaped backslash and the `|` as a cell delimiter, so the row gains a column. **Premise not yet run:** reproduce it first, on GitHub's real renderer (TASK-006's PR, or `gh api markdown` with `mode: gfm` — a read, under Read-only ops only if listed there; otherwise ask the owner to run it).
 
@@ -143,8 +148,8 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 4. `npm test`, `npm run typecheck`, `npm run build`.
 
 **Acceptance Criteria:**
-- [ ] The split is reproduced (or the card is closed as not reproduced).
-- [ ] `a\|b` in a finding stays in one cell and displays as written.
+- [x] The split is reproduced (or the card is closed as not reproduced). — not reproduced as a split; reproduced as a dropped backslash (TASK-006, 2026-11-27), which the card was retargeted to.
+- [x] `a\|b` in a finding stays in one cell and displays as written. — in the output (`a&#92;\|b`, four cells); on the real page, TASK-006 re-checks after the owner re-pins.
 
 **References:** TASK-010 `Review:` line; `src/core/to-check-run.ts` `cell()`.
 

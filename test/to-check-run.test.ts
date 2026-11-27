@@ -227,7 +227,22 @@ describe('toCheckRun', () => {
     const run = toCheckRun(await loadShape(withSha(HEAD, {
       findings: [{ severity: 'advisory', summary: 'Use &amp; not & | x', status: 'fixed' }],
     })), TARGET);
-    expect(run.output.summary).toContain('| advisory | fixed | — | Use &amp;amp; not &amp; \\| x |');
+    expect(run.output.summary).toContain('| advisory | fixed | — | Use &amp;amp; not & \\| x |');
+  });
+
+  it('keeps a bare & raw, so a ref URL with a query string links to the right address', async () => {
+    const ref = 'https://example.com/issues?q=a&label=bug';
+    const run = toCheckRun(await loadShape(withSha(HEAD, {
+      findings: [
+        { severity: 'material', summary: 'Query & entity', status: 'carded', ref },
+        { severity: 'advisory', summary: 'Typed &lt;b&gt; literally', status: 'fixed' },
+      ],
+    })), TARGET);
+    const summary = run.output.summary;
+    expect(summary).toContain(`| material | carded | ${ref} | Query & entity |`);
+    expect(summary).not.toContain('&amp;label');
+    // An entity the reviewer typed is still escaped, so it shows as written.
+    expect(summary).toContain('| advisory | fixed | — | Typed &amp;lt;b&amp;gt; literally |');
   });
 
   it('never cuts a long cell inside an entity', async () => {

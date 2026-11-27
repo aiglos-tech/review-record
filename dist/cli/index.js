@@ -36000,6 +36000,8 @@ const MIN_STALE_PREFIX = 7;
 const TASK_IN_TITLE = /\b[A-Z][A-Z0-9]+-\d+\b/;
 const EMBEDDED_NOTE = "Table truncated — the full record is in the check's details.";
 const ATTESTED = 'Attested by this repository, not proven.';
+// The `&` of `&name;`, `&#123;` or `&#x7b;`: the forms Markdown decodes as entities.
+const CHARACTER_REFERENCE_START = /&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)/g;
 // Record text is untrusted and lands in Markdown: a `|` would split a table
 // cell and a line break would end the row, so both are neutralised. GitHub
 // renders HTML in Markdown too, so a reviewer's `<details>` or `<img>` would
@@ -36008,11 +36010,14 @@ const ATTESTED = 'Attested by this repository, not proven.';
 // where entities show literally: the trade-off the owner chose over code spans
 // or stripping (TASK-010). The clip comes first so a cut never falls inside an
 // entity, and `&` is escaped first so the other entities are not escaped twice.
+// Only an `&` that would start a character reference is escaped: GitHub does not
+// decode an entity inside an autolinked URL, so `&amp;` in a ref's query string
+// would show literally and break the link (TASK-028). A bare `&` is not markup.
 function cell(value) {
     const flat = value.replace(/\r\n|\r|\n/g, ' ');
     const clipped = flat.length > MAX_CELL ? `${flat.slice(0, MAX_CELL)}…` : flat;
     return clipped
-        .replace(/&/g, '&amp;')
+        .replace(CHARACTER_REFERENCE_START, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/\|/g, '\\|');
