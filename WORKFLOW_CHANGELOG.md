@@ -22,6 +22,11 @@ Give each entry a unique id in the form `WFC-YYYYMMDD-NN` (real date + 2-digit s
 
 ## Entries (newest first)
 
+### WFC-20261127-01 — The doc path check skips managed-block paths into a workspace the project does not have
+**Affects:** the system-map doc path check (`check-map.sh --docs`) as it reads a persona doc's managed block. Adapter change requested; not forked locally.
+**Change (conceptual):** The managed block is copied verbatim into every project, so its conditional references to optional workspaces (product, infra, legal) show as stale wherever that workspace is absent. Inside a `WORKFLOW-BLOCK`, a path under a workspace folder the project lacks should be skipped, or reported apart as *not applicable*, never as stale.
+**Rationale:** Hit in this project on its first upgrade to managed blocks: a one-side repo with no product or infra workspace got seven false stale paths it cannot fix (the block is replaced on update), burying the one real finding.
+
 ### WFC-20261125-01 — Board listing crashes on a card whose work steps quote a bare path separator
 **Affects:** the board listing's readiness check (the part that reads the files a card's work steps name, and diffs them since the `Ready:` commit). Adapter change requested; not forked locally.
 **Change (conceptual):** When the readiness check turns a card's quoted tokens into file paths, it must drop any token that normalises to an empty path (for example a quoted lone path separator). If the diff command still fails, it should report that card as *unchecked*, naming the failure, rather than abort the whole listing.
@@ -29,4 +34,4 @@ Give each entry a unique id in the form `WFC-YYYYMMDD-NN` (real date + 2-digit s
 
 ---
 
-_Last Updated: 2026-11-25_
+_Last Updated: 2026-11-27_

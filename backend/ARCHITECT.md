@@ -144,7 +144,7 @@ Trade-offs here are weighed across **security** (tokens, forks), **contract stab
 | Authentication | GitHub token (`checks: write`, `contents: read`) |
 | Database / Storage | none — holds no data |
 | Public contract | `schema/review-record.v1.json`, `action.yml` inputs, CLI arguments, the `review-record` check run |
-| External services | GitHub REST API (Checks, Pulls) only |
+| External services | GitHub REST API (Checks write, Repos compare read) only |
 
 > Authoritative tech stack: [`CLAUDE.md` → Tech Stack](./CLAUDE.md#tech-stack). Rows above add architect-relevant context not in CLAUDE.md.
 
@@ -152,7 +152,7 @@ Trade-offs here are weighed across **security** (tokens, forks), **contract stab
 
 ## Architectural Rules
 
-> The engineering principles are canonical in [`CLAUDE.md` → Critical Rules](./CLAUDE.md#critical-rules) — don't duplicate. This section owns the **macro** decisions. Record the chosen answer for each during bootstrap.
+> The engineering principles are canonical in [`CLAUDE.md` → Critical Rules](./CLAUDE.md#critical-rules) — don't duplicate. This section owns the **macro** decisions.
 
 - **Never block:** the check concludes `success` or `neutral`, never `failure`; the Action never fails the job over the record. Blocking belongs to review-gate (paid, separate repo). Teams may make the check required themselves.
 - **Separation of concerns:** GitHub owns the check run and its rendering; this tool owns reading, validating and formatting the record. The paid half owns gating.
@@ -164,7 +164,7 @@ Trade-offs here are weighed across **security** (tokens, forks), **contract stab
 
 ## Decision Log / Common Trade-offs
 
-Record the recurring "we chose X over Y, because…" decisions here so they aren't re-litigated each session (e.g. schema validator, CLI argument parser, bundling layout). Format:
+Record the recurring "we chose X over Y, because…" decisions here so they aren't re-litigated each session. _No entries yet._ Format:
 
 ```
 ### [Decision] vs [Alternative]

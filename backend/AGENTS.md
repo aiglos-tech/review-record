@@ -99,7 +99,7 @@ Config — the gitignored **repo-root** `.env`, shared by every side ([one tooli
 
 - **Code paths** sit at the repo root (`action.yml`, `src/`, `schema/`, `dist/`, …) because GitHub requires `action.yml` and `dist/` there; `backend/` holds docs only. The list: [`../STACK.md`](../STACK.md) → Code paths.
 - **Upstream input:** the spec is [`BRIEF.md`](./BRIEF.md) — what to build, the constraints and the acceptance criteria the owner's release check uses. Where the brief is silent, **ask; don't guess** ([`ARCHITECT.md` → Working from the brief](./ARCHITECT.md#working-from-the-brief)).
-- **Deployment / release:** CI config (`.github/workflows/`) is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing and publishing to the Marketplace are the owner's commands** — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
+- **Deployment / release:** CI config (`.github/workflows/`, none yet) is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing and publishing to the Marketplace are the owner's commands** — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
 
 ---
 
@@ -163,7 +163,7 @@ What the schema cannot express:
 
 > The workflow's principles, bound to TypeScript for an Action + CLI. These are the result of bootstrap, not the recipe.
 
-1. **Dependency injection (PRINCIPLE 2):** the core takes its collaborators as parameters — the GitHub client (an Octokit-shaped interface), the file reader, the clock. Only the two entry points (`src/action.ts`, `src/cli.ts`) build real ones from `@actions/core`, env or flags. No module-level singletons holding a client or a token.
+1. **Dependency injection (PRINCIPLE 2):** the core takes its collaborators as parameters — the GitHub client (an Octokit-shaped interface), the file reader, the clock. Only the two bootstraps (`src/bin/action.ts`, `src/bin/cli.ts`) build real ones from `@actions/core`, env or flags; the handlers they call (`src/action.ts`, `src/cli.ts`) take them as parameters. No module-level singletons holding a client or a token.
 2. **Separate input and output types (PRINCIPLE 3):** `ReviewRecord` is the validated input, derived from the schema. The publish payload (`CheckRunOutput`: name, `head_sha`, conclusion, `output.title`/`summary`/`text`) is its own type. Never reuse one for the other.
 3. **Explicit mapping:** a named function turns a record into the check payload (`toCheckRun(record, context)`). Formatting the summary table lives there, not in an entry point.
 4. **Thin entry points (PRINCIPLE 4):** `action.ts` and `cli.ts` only read inputs/flags, build the collaborators, call the core, and report. Reading, validating, mapping and publishing live in the core, so both entry points behave the same.
@@ -180,7 +180,8 @@ What the schema cannot express:
 
 | Layer | Files | Purpose |
 |---|---|---|
-| **entry** | `src/action.ts`, `src/cli.ts` | Read inputs / flags, build real collaborators, call the core. Nothing else. |
+| **bootstrap** | `src/bin/action.ts`, `src/bin/cli.ts` | Build the real collaborators (file reader, GitHub client, `@actions/core`) and hand them to the entry handler. Nothing else. |
+| **entry** | `src/action.ts`, `src/cli.ts` | Read inputs / flags through the injected collaborators, call the core, report. Nothing else. |
 | **core** | `src/core/*` | Load + validate the record, map it to a check payload, publish through the injected client. |
 | **github client** | `src/github/*` | The one place that calls GitHub (the Checks write, the Repos compare read), behind an interface the tests mock. |
 | **schema / types** | `schema/review-record.v1.json`, `src/types.ts` | The contract and the TypeScript types for it. |
@@ -209,19 +210,23 @@ PRINCIPLE 5 (opaque ids) does not apply: the tool mints no identifiers.
 
 ## Package / Source Structure
 
-> Code lives at the repo root, where GitHub Actions requires it; `backend/` is this side's doc home. Real paths: [`../STACK.md`](../STACK.md) → Code paths. The tree below is the intended shape — the first cards create it.
+> Code lives at the repo root, where GitHub Actions requires it; `backend/` is this side's doc home. Real paths: [`../STACK.md`](../STACK.md) → Code paths.
 
 ```
 action.yml           # Action metadata: inputs, runs.using node24, main dist/action/index.js
 schema/
 └── review-record.v1.json
 src/
-├── action.ts        # Action entry
-├── cli.ts           # CLI entry (validate, publish)
+├── bin/
+│   ├── action.ts    # Action bootstrap: builds real collaborators
+│   └── cli.ts       # CLI bootstrap
+├── action.ts        # Action entry handler (injected deps)
+├── cli.ts           # CLI entry handler (validate, publish)
 ├── types.ts
-├── core/            # load, validate, map to check run, publish
-└── github/          # Checks / Pulls API client behind an interface
-test/                # Vitest
+├── core/            # constants, load-record, validate-record, to-check-run, run
+└── github/
+    └── checks-client.ts  # Checks create + Repos compare, behind an interface
+test/                # Vitest; fixtures/ and support/ beside the *.test.ts files
 dist/                # ncc output — committed
 ```
 
@@ -270,4 +275,4 @@ _review-record Backend — TypeScript 5 · Node 24 GitHub Action + CLI · ncc ·
 - [`TEST_GUIDE.md`](./TEST_GUIDE.md)
 <!-- INDEX:END -->
 
-_Persona reviewed: 2026-11-24_
+_Persona reviewed: 2026-11-27_

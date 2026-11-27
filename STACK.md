@@ -38,7 +38,7 @@ A workspace directory is a persona's **doc home**; code lives where the stack pu
 
 | Side | Doc home | Code paths (writable) |
 |---|---|---|
-| Backend (`BE`) | `backend/` | The repo root minus the workflow's files: `action.yml`, `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`, `src/`, `schema/`, `test/`, `dist/` (ncc output, committed because Actions run it), `.github/workflows/`, the root `README.md`, `LICENSE`. GitHub requires `action.yml` and `dist/` at the root, so code does not live in `backend/` |
+| Backend (`BE`) | `backend/` | The repo root minus the workflow's files: `action.yml`, `package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, `.gitignore`, `src/`, `schema/`, `test/`, `dist/` (ncc output, committed because Actions run it), `.github/workflows/` (none yet), the root `README.md`, `LICENSE`. GitHub requires `action.yml` and `dist/` at the root, so code does not live in `backend/` |
 | Frontend | n/a — no frontend side | — |
 | Infra (`IN`) | n/a — no infra workspace; CI config under `.github/workflows/` is Backend's | — |
 
