@@ -22,6 +22,11 @@ Give each entry a unique id in the form `WFC-YYYYMMDD-NN` (real date + 2-digit s
 
 ## Entries (newest first)
 
+### WFC-20261127-02 — A side that sends cross-repo requests keeps an inbox, and start-up drains it
+**Affects:** cross-repo requests skill (where an answer goes; the receiver's setup); each persona's managed Initialization steps; scaffold.
+**Change (conceptual):** A side's first cross-repo request is preceded by setting up its own `inbox/` + `outbox/`, so every answer arrives where that side reads at start-up, not in the receiver's outbox that nobody polls. Initialization gains a step, for any side that has an `inbox/`: list the files with no namesake in `outbox/`, card each request, record each answer (`Re:` one of ours) on the card that sent it, and mark that answer handled with a one-line namesake (`READ`) so the listing does not show it forever; the receipt names the count. Not scaffolded into every project: a side that never sends or receives cross-repo requests still pays nothing.
+**Rationale:** Hit: a side sent two requests with "answers come in your outbox", found its blocked card depended on remembering to look there, and had to add both the inbox and the start-up drain as local rules. The managed Initialization lists peer `INTERFACE.md` outboxes but no cross-repo inbox, and the listing the skill gives never clears an answer received, since answers are not replied to.
+
 ### WFC-20261127-01 — The doc path check skips managed-block paths into a workspace the project does not have
 **Affects:** the system-map doc path check (`check-map.sh --docs`) as it reads a persona doc's managed block. Adapter change requested; not forked locally.
 **Change (conceptual):** The managed block is copied verbatim into every project, so its conditional references to optional workspaces (product, infra, legal) show as stale wherever that workspace is absent. Inside a `WORKFLOW-BLOCK`, a path under a workspace folder the project lacks should be skipped, or reported apart as *not applicable*, never as stale.
