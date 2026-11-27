@@ -31,8 +31,9 @@ _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. T
 ### Next: testing — the real run, once all the above is done
 
 1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028 on the real page after it lands)
-2. TASK-028 · BUILD · alongside TASK-006 (TASK-006 holds no source)
-3. TASK-019 · BUILD · — (after TASK-028: same `cell()`)
+2. TASK-029 · BUILD · alongside TASK-006 (batch: TASK-028, TASK-019; TASK-006 holds no source)
+3. TASK-028 · BUILD · — (in batch TASK-029)
+4. TASK-019 · BUILD · — (in batch TASK-029, after TASK-028: same `cell()`)
 
 _Order changed 2026-11-27 (TASK-006 step 3): TASK-028 filed from the real run's `&amp;` in a ref URL, placed before TASK-019, which now drops a backslash rather than splitting a cell. Keep holding the v1 tag until both land and TASK-006 re-checks._
 
@@ -51,6 +52,26 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 
 ## TODO
 
+### TASK-029: Batch E — the check page shows `&` and `\` as written
+**Status:** TODO  
+**Priority:** High  
+**Duration:** 2–3 hours  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** Builds TASK-028 then TASK-019 in one BUILD session, with one review stop: record text with `&` in a URL or a backslash before a pipe shows on the check page as written.  
+**Batch:** TASK-028, TASK-019  
+**Questions:** none  
+**Review:** —
+
+**Description:** Both fixes from TASK-006's real run (step 3, 2026-11-27), in the order they must land: TASK-019's backslash escape goes into the `cell()` TASK-028 rewrites.
+- **Readiness (2026-11-27 @ 5eef360):** open cards 3, ready 2 (TASK-028 stamped now; TASK-019 re-stamped, its `Depends On` corrected). Left out: TASK-006 — `Actor: agent+human` and user-run steps; it is `IN_PROGRESS` but holds no source, so the batch's files are disjoint from it.
+- **One list:** both members edit `src/core/to-check-run.ts`, `test/to-check-run.test.ts` and `dist/`, so they cannot run side by side. 2 cards, inside the cap.
+- **Review tier:** high for both (`cell()` keeps record text from becoming markup; `CUSTOM.md` → Backend).
+- **Approved by the owner 2026-11-27**, cap unchanged. Run with `ARCHITECT.md build TASK-029`.
+- **After *approve*:** the owner pushes `main` and re-pins the test repo's workflow to the new commit; TASK-006 re-checks the `&` link and the backslash on the real page.
+
+---
+
 ### TASK-028: A ref URL with `&` must link to the right address on the check page
 **Status:** TODO  
 **Priority:** High  
@@ -58,6 +79,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Category:** Backend  
 **Depends On:** None  
 **Summary:** A carded finding's issue URL containing `&` shows and links as written on the check page; today it shows `&amp;` and points at the wrong address.  
+**Ready:** 2026-11-27 @ 5eef360 — SPEC checked the card against that commit  
 **Source:** TASK-006 (real run, 2026-11-27, PR aiglos-tech/review-record-test#1)  
 **Questions:** none  
 **Review:** —
@@ -74,8 +96,15 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Acceptance Criteria:**
 - [ ] The new test is seen red, then green.
 - [ ] A `ref` URL with `&` appears in the summary with a raw `&`; record text that spells an entity (`&lt;`) still shows as written; `<` and `>` are still escaped.
-- [ ] `dist/` rebuilt; the existing escaping tests (TASK-010) still pass unchanged.
+- [ ] `dist/` rebuilt; the existing escaping tests pass, the one at `test/to-check-run.test.ts:230` updated as above (bare `&` raw) and no other.
 - [ ] Re-checked on the real page by TASK-006 after the owner pushes and re-pins.
+
+**Readiness (SPEC, 2026-11-27 @ 5eef360):**
+- checked: `cell()` is `src/core/to-check-run.ts:21`, escaping `&`, `<`, `>`, then `|`; every summary text goes through it (call sites at lines 71, 80, 83, 105, 110, 116, 130, 136, and `destinationOf`'s callers) — read.
+- checked: suite green at HEAD — `npx vitest run`, 9 files, 235 tests passed.
+- **corrected:** "existing escaping tests still pass unchanged" was wrong. `test/to-check-run.test.ts:228–230` feeds `Use &amp; not & | x` and expects `Use &amp;amp; not &amp; \| x`; with this fix the bare `&` stays raw, so that one assertion becomes `Use &amp;amp; not & \| x` (the entity the reviewer typed still shows as written). The `<`/`>` test at 213–221 is unchanged.
+- checked: the rule `&(?=#[0-9]+;|#[xX][0-9a-fA-F]+;|[A-Za-z][A-Za-z0-9]*;)` on a scratch input (`node -e`): the ref URL stays raw; `Use &amp; not & | x` → `Use &amp;amp; not & \| x`; `<img src=x>` → `&lt;img src=x&gt;`; `AT&T;` → `AT&amp;T;`; `&#60;b&#x3e;` → `&amp;#60;b&amp;#x3e;`.
+- untested: that GitHub autolinks a raw `&` URL whole in a table cell. Only the real page shows it (`gh api markdown` is User-run); TASK-006 re-checks after the owner re-pins.
 
 **Review tier:** high — `cell()` is the guard that keeps record text from becoming markup on the check page (TASK-010).
 
@@ -88,9 +117,9 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 **Priority:** Low  
 **Duration:** 1–2 hours  
 **Category:** Backend  
-**Depends On:** TASK-006, TASK-028  
+**Depends On:** TASK-028  
 **Summary:** A backslash before a pipe in record text (`a\|b`) shows on the check page as written, in one table cell; today GitHub drops the backslash.  
-**Ready:** 2026-11-25 @ 8f4b622 — re-checked after batch C: `cell()` unchanged (`&`, `<`, `>`, then `|`); TASK-022 added one more `cell()` call site. Earlier: code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
+**Ready:** 2026-11-27 @ 5eef360 — re-checked for batch TASK-029 (below). Earlier, 2026-11-25 @ 8f4b622 — re-checked after batch C: `cell()` unchanged (`&`, `<`, `>`, then `|`); TASK-022 added one more `cell()` call site. Earlier: code sites hold; the reproduction is TASK-006's (`after TASK-006` below)  
 **Source:** TASK-010 review (card — breaks the promise in `cell()`'s comment; owner accepted at the TASK-016 review stop)  
 **Questions:** none  
 **Review:** —
@@ -101,6 +130,7 @@ _Order changed 2026-11-25: owner's four decisions recorded, so TASK-009/010/011 
 - Untested: whether GitHub's table parser treats `\\|` as a delimiter. The GFM spec text and cmark-gfm's row splitter can be read either way, which is why the card asks for the real renderer.
 - after TASK-006: if the cell stays whole there, close this card as *not reproduced*, citing TASK-006's check URL. Otherwise steps 2–4 stand as written.
 - **TASK-006 result, 2026-11-27 (PR aiglos-tech/review-record-test#1):** the split is **not reproduced** — the row keeps four cells. But the summary `a \| b` displays as `a | b`: the backslash the reviewer wrote is dropped, which breaks the same promise ("shows it as written"). Step 3's `&#92;` escape fixes that too (`&#92;\|` renders `\|`). So the card stays, retargeted: step 1 is done (above); step 2's test asserts the backslash survives as `&#92;` and the row keeps four cells. After TASK-028, which edits the same `cell()`.
+- **Re-checked 2026-11-27 @ 5eef360 (batch TASK-029):** `Depends On` drops TASK-006 — it was there for the reproduction, which TASK-006's step 3 supplied; TASK-006 itself stays open for live re-checks, and would otherwise hold this card past the batch. checked: existing pipe tests `test/to-check-run.test.ts:176–177, 202–203, 230` hold no backslash in their input, so they are unchanged by step 3 — read. checked: with TASK-028's rule plus step 3, `a \| b` → `a &#92;\| b` (`node -e`, scratch). after TASK-028: step 3's `&#92;` is inserted after the `&` step, so TASK-028's rule never re-escapes it. untested: GitHub showing `&#92;\|` as `\|` in one cell — TASK-006 re-checks on the real page.
 
 **Description:** `cell()` in `src/core/to-check-run.ts` escapes `|` as `\|`. Text that already has a backslash before the pipe (`a\|b`) becomes `a\\|b`; per the reviewer, GFM reads `\\` as an escaped backslash and the `|` as a cell delimiter, so the row gains a column. **Premise not yet run:** reproduce it first, on GitHub's real renderer (TASK-006's PR, or `gh api markdown` with `mode: gfm` — a read, under Read-only ops only if listed there; otherwise ask the owner to run it).
 
