@@ -50,13 +50,13 @@ Project context for AI coding assistants (Claude Code, etc.)
 
 ## Plane Task Sync
 
-**Canonical Principle:** [`../WORKFLOW.md` → Task Tracker Sync](../WORKFLOW.md#task-tracker-sync--the-mirror-principle). **Binding:** the shipped [`adapters/plane/`](../adapters/plane/README.md) — one copy serves every side; never fork it. This side uses its own key prefix (its code, then `-`) and its own side label (its name), both from its row in [`../STACK.md`](../STACK.md) → Code paths, `<Name> (<CODE>)` — so a side declared from this template never syncs into another side's namespace. **After every `TASK.md` edit, run the sync (dry-run, then live):**
+**Where [`../STACK.md`](../STACK.md) → Task tracker reads `none`, the board is local-only: no sync runs, and the rest of this section does not apply.** **Canonical Principle:** [`../WORKFLOW.md` → Task Tracker Sync](../WORKFLOW.md#task-tracker-sync--the-mirror-principle). **Binding:** the shipped [`adapters/plane/`](../adapters/plane/README.md) — one copy serves every side; never fork it. This side uses its own key prefix (its code, then `-`) and its own side label (its name), both from its row in [`../STACK.md`](../STACK.md) → Code paths, `<Name> (<CODE>)` — so a side declared from this template never syncs into another side's namespace. **After every `TASK.md` edit, run the sync (dry-run, then live):**
 
 ```bash
-node ../adapters/plane/sync-plane.js --dry-run --env ../.env --prefix <CODE>- --side-label <Name>    # preview; writes nothing
-node ../adapters/plane/sync-plane.js --env ../.env --prefix <CODE>- --side-label <Name>              # push TASK.md → Plane
+node ../adapters/plane/sync-plane.js --dry-run --env ../.env.workflow --prefix <CODE>- --side-label <Name>    # preview; writes nothing
+node ../adapters/plane/sync-plane.js --env ../.env.workflow --prefix <CODE>- --side-label <Name>              # push TASK.md → Plane
 ```
-Config — the gitignored **repo-root** `.env`, shared by every side ([one tooling `.env`](../WORKFLOW.md#one-env-at-the-code-root)): `PLANE_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT_ID`, `PLANE_API_TOKEN`. The prefix and side label are the flags above, never env values.
+Config — the **repo-root** `.env.workflow`, the workflow's own, shared by every side and never committed; its names are in `.env.workflow.example` ([the tooling file](../WORKFLOW.md#one-env-at-the-code-root)): `PLANE_URL`, `PLANE_WORKSPACE`, `PLANE_PROJECT_ID`, `PLANE_API_TOKEN`. The prefix and side label are the flags above, never env values.
 
 ---
 
@@ -64,14 +64,15 @@ Config — the gitignored **repo-root** `.env`, shared by every side ([one tooli
 
 **Canonical spine:** [`../WORKFLOW.md` → System structure self-review](../WORKFLOW.md#system-structure-self-review--before-human-approval). This section is the **Binding** — what counts as structural on this side, and how to render. It may **narrow** the spine, never skip the agent pass, the render, or approval before `COMPLETED`.
 
-**Structural for this side** (opens the gate; a project narrows the list in [`CUSTOM.md`](../CUSTOM.md)):
+**Structural for this side** (opens the gate; where this project's architecture has other units, [`CUSTOM.md`](../CUSTOM.md) restates the list in them, covering each kind below):
 - A service, module, or external integration **added or removed**.
 - A **dependency created or dropped** between existing components — a controller reaching a new service, a service taking a new client.
 - An entity added or removed, or a **relationship / cardinality** changed. A new column on an existing entity is **not** structural — it refreshes the schema and stops there.
 - A **seam** moved or collapsed: extracting a service, merging two, swapping a provider behind an interface.
+- A **trust boundary moved**: a class of caller gained or lost access to a component, a new server-side path that decrypts data, a service-only table opened to users, or the reverse. On the map it is a row in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md) → Seams: what it separates, and why.
 - **Not structural:** work inside one component the map draws as a single box — a new class in a layer, one service calling another in the same layer. Refresh that component's description if its job changed, and stop: the render could not show it.
 
-**Render:** modules from the Mermaid fence in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md); entities from `../schema.dbml` after regenerating it (`../STACK.md` → **Schema diagram**). Which viewer to use is named in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md) → Entities — don't restate it here.
+**Render:** modules from the Mermaid fence in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md); entities from `../schema.dbml` after regenerating it (`../STACK.md` → **Schema diagram**); where no schema file can be generated, the changed tables from the migration. Which viewer to use is named in [`../SYSTEM_MAP.md`](../SYSTEM_MAP.md) → Entities — don't restate it here.
 
 ---
 
@@ -234,7 +235,7 @@ dist/                # ncc output — committed
 - **No environments of its own.** It runs inside a team's GitHub Actions job, or on a reviewer's machine as the CLI.
 - **Inputs:** Action — `path` (default `review-record.json`) and the token; CLI — the file, `--repo`, `--sha` and a token (flag or `GITHUB_TOKEN`).
 - **Forks:** on `pull_request` from a fork the default token is read-only, so the check cannot be written. The safe pattern is a second `workflow_run` workflow that publishes from the base repo; `pull_request_target` is risky and never the default.
-- **Secrets:** none of its own. **Agents read `.env.example` (names), never `.env` values** — [`../WORKFLOW.md` → Secrets & environment](../WORKFLOW.md#secrets--environment).
+- **Secrets:** none of its own, so no app `.env.example`. The workflow's tracker names are in [`../.env.workflow.example`](../.env.workflow.example). **Agents read names, never `.env`/`.env.workflow` values** — [`../WORKFLOW.md` → Secrets & environment](../WORKFLOW.md#secrets--environment).
 
 ---
 

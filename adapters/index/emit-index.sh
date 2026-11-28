@@ -22,6 +22,11 @@
 #                   writes nothing. The pre-commit hook feeds it the STAGED copy, so a
 #                   commit never carries a hunk its author left unstaged.
 #
+# It never empties an index silently: a listing without the doc home's own CLAUDE.md is
+# wrong (git sees none of the side's docs), so where the index already has entries it is
+# left as it was, the reason goes to stderr, and the run exits 1 (--render prints its
+# input unchanged).
+#
 # Run it BEFORE adapters/agents/emit-agents.sh: AGENTS.md is compiled from CLAUDE.md,
 # so emitting agents first bakes in a stale index.
 set -eu
@@ -34,7 +39,7 @@ while [ $# -gt 0 ]; do
     --target) TARGET="${2:?--target needs a directory}"; shift 2 ;;
     --only) ONLY="$ONLY${2:?--only needs a workspace} "; shift 2 ;;
     --render) RENDER="${2:?--render needs a workspace directory}"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) echo "emit-index: unknown argument: $1" >&2; exit 1 ;;
   esac
 done
@@ -47,28 +52,97 @@ done
 # A gitignored doc (a batch's report under batches/) never reaches a commit, so listing it
 # would commit an index naming a file the repo does not hold. Outside a repo — scaffold's
 # first run, a plain copy — there is no ignore list to read, so the directory is listed.
+# Two exceptions, where the workflow itself keeps its docs out of git (TASK-296):
+#   - client-repo mode: a doc the private block in info/exclude names is the workflow's own,
+#     versioned by wf-git, so it is listed as a tracked one would be — unless the client's own
+#     .gitignore matches it too, which wf-git never versions either;
+#   - a doc home whose CLAUDE.md is ignored otherwise (the project's .gitignore keeps the whole
+#     workflow out): nothing of it reaches a commit, so the directory is listed, as outside a repo.
 # git runs from the current directory with the doc home as a pathspec, never with -C: in a
 # linked worktree the hook inherits GIT_DIR, and `git -C <dir>` would then take <dir> as the
 # top of the tree and never read the root .gitignore. Both callers sit at the project root.
+# The block's markers: the third copy, beside bin/lib/private.sh (the master's) and
+# adapters/workflow-review/wf-git (which parses the block the same way). Keep the three equal.
+BLOCK_START="# ── AI dev workflow"
+BLOCK_END="# ── end AI dev workflow"
+from_dir() {
+  find "$1" -maxdepth 2 -type f -name '*.md' ! -name 'AGENTS.md' | sed "s|^$1/||" | LC_ALL=C sort
+}
+# The private block's patterns (comments and blanks dropped), or nothing without a whole block.
+block_patterns() {
+  ex=$(git rev-parse --git-path info/exclude 2>/dev/null) && [ -f "$ex" ] || return 0
+  awk -v s="$BLOCK_START" -v e="$BLOCK_END" '
+    { sub(/\r$/, ""); sub(/[ \t]+$/, "") }
+    index($0, e) == 1 { if (inb) { found = 1; exit } }
+    index($0, s) == 1 { inb = 1; next }
+    inb && NF && !/^#/ { b[++n] = $0 }
+    END { if (found) for (i = 1; i <= n; i++) print b[i] }
+  ' "$ex"
+}
 listing_of() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    d=${1#./}
+    home=$1; d=${1#./}
     # :(glob) keeps * inside one path segment: depth 2 at most, like find's -maxdepth 2, and
     # git never walks deeper untracked folders.
-    git -c core.quotePath=false ls-files --cached --others --exclude-standard -- \
-        ":(glob)$d/*.md" ":(glob)$d/*/*.md" |
-      while IFS= read -r f; do
+    set -- ":(glob)$d/*.md" ":(glob)$d/*/*.md"
+    lst=$(mktemp)
+    git -c core.quotePath=false ls-files --cached --others --exclude-standard -- "$@" > "$lst"
+    pats=$(block_patterns)
+    if [ -n "$pats" ]; then
+      # The block's own paths in this doc home, less those a .gitignore in the tree matches (as
+      # wf-git: the client's rules only, never the global excludes). Its patterns are anchored
+      # literal paths (wf-git refuses any other), so they are read as paths, never handed to git
+      # as an exclude list: that would walk every untracked folder, node_modules included.
+      bp=$(mktemp)
+      printf '%s\n' "$pats" | while IFS= read -r p; do
+        case "$p" in /*) ;; *) continue ;; esac
+        case "$p" in *[][*?!\\]*) continue ;; esac
+        p=${p#/}; p=${p%/}
+        case "$p" in "$d"|"$d"/*) ;; *) continue ;; esac
+        if [ -d "$p" ]; then
+          depth=$((2 - $(printf '%s' "${p#"$d"}" | tr -cd / | wc -c)))
+          [ "$depth" -ge 1 ] || continue   # a folder deeper than the index reaches holds nothing it lists
+          find "$p" -maxdepth "$depth" -type f -name '*.md'
+        elif [ -f "$p" ]; then
+          case "$p" in *.md) printf '%s\n' "$p" ;; esac
+        fi
+      done | awk -v d="$d/" 'index($0, d) == 1 && split(substr($0, length(d) + 1), x, "/") <= 2' |
+        LC_ALL=C sort -u > "$bp"
+      if [ -s "$bp" ]; then
+        set --
+        while IFS= read -r f; do set -- "$@" ":(literal)$f"; done < "$bp"
+        GIT_LITERAL_PATHSPECS=0 git -c core.quotePath=false ls-files --others --ignored \
+            --exclude-per-directory=.gitignore -- "$@" > "$bp.gi"
+        grep -vxF -f "$bp.gi" "$bp" >> "$lst" || :
+      fi
+      rm -f "$bp" "$bp.gi"
+    fi
+    out=$(while IFS= read -r f; do
         # A path still in the index but deleted on disk, or a symlink, is not listed — find
         # never listed either.
         [ "${f##*/}" = AGENTS.md ] && continue
         [ -f "$f" ] && [ ! -L "$f" ] && printf '%s\n' "${f#"$d"/}"
-      done | LC_ALL=C sort -u
+      done < "$lst" | LC_ALL=C sort -u)
+    rm -f "$lst"
+    if ! printf '%s\n' "$out" | grep -qx 'CLAUDE.md' &&
+       GIT_LITERAL_PATHSPECS=0 git check-ignore -q --no-index -- "$d/CLAUDE.md" 2>/dev/null; then
+      from_dir "$home"
+    else
+      [ -z "$out" ] || printf '%s\n' "$out"
+    fi
   else
-    find "$1" -maxdepth 2 -type f -name '*.md' ! -name 'AGENTS.md' | sed "s|^$1/||" | LC_ALL=C sort
+    from_dir "$1"
   fi
 }
-render() {
-  awk -v listing="$(listing_of "$1")" '
+# $1 = doc home, $2 = the listing, stdin = its CLAUDE.md → 0 if writing the listing would empty it
+# wrongly: no CLAUDE.md in the listing (git sees none of the side's docs) while the block has entries.
+would_empty() {
+  printf '%s\n' "$2" | grep -qx 'CLAUDE.md' && return 1
+  awk '/<!-- INDEX:START -->/ { inb = 1; next } /<!-- INDEX:END -->/ { inb = 0 } inb && /^- / { n++ } END { exit !n }' || return 1
+  echo "emit-index: $1/CLAUDE.md: git lists none of this side's docs (a submodule, or its docs ignored?) — its index was left as it was" >&2
+}
+render() {  # $1 = doc home, $2 = its listing
+  awk -v listing="$2" '
     /<!-- INDEX:START -->/ {
       print; inblock = 1
       n = split(listing, a, "\n")
@@ -84,7 +158,9 @@ if [ -n "$RENDER" ]; then
   # Same opt-in as the loop below: without both markers the input passes through unchanged.
   src=$(mktemp); trap 'rm -f "$src"' EXIT; cat > "$src"
   if grep -q '<!-- INDEX:START -->' "$src" && grep -q '<!-- INDEX:END -->' "$src"; then
-    render "$RENDER" < "$src"
+    listing=$(listing_of "$RENDER")
+    if would_empty "$RENDER" "$listing" < "$src"; then cat "$src"; exit 1; fi
+    render "$RENDER" "$listing" < "$src"
   else
     cat "$src"
   fi
@@ -93,7 +169,7 @@ fi
 
 cd "$TARGET"
 
-written=0
+written=0; refused=0
 for claude in */CLAUDE.md; do
   [ -f "$claude" ] || continue
   [ "$ONLY" = " " ] || case "$ONLY" in *" $(dirname "$claude") "*) ;; *) continue ;; esac
@@ -105,8 +181,11 @@ for claude in */CLAUDE.md; do
     continue
   fi
 
+  ws=$(dirname "$claude")
+  listing=$(listing_of "$ws")
+  if would_empty "$ws" "$listing" < "$claude"; then refused=1; continue; fi
   tmp=$(mktemp)
-  render "$(dirname "$claude")" < "$claude" > "$tmp"
+  render "$ws" "$listing" < "$claude" > "$tmp"
 
   if cmp -s "$tmp" "$claude"; then
     rm -f "$tmp"
@@ -117,5 +196,5 @@ for claude in */CLAUDE.md; do
   fi
 done
 
-[ "$written" -eq 0 ] && echo "  · index already current"
-exit 0
+[ "$written" -eq 0 ] && [ "$refused" -eq 0 ] && echo "  · index already current"
+exit "$refused"

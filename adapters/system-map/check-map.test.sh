@@ -143,6 +143,27 @@ grep -q 'STALE .*\([{][{]\|<side>\|\*\*\|https\|\.env\.local\)' <<<"$out" && ko 
 grep -q 'STALE .*\(@acme\|/api/v1\|ops@\|API_URL\|jwks\|fullName\|pageable\|`\.tsx`\|ROUND\|total/2\)' <<<"$out" && ko "--docs: a package name or a URL route was reported" "$out" || ok "--docs: package names, routes, emails, templates and Class.member names are not paths"
 grep -q 'STALE .*\(StorageService\|OrderDto\)' <<<"$out" && ko "--docs: a path relative to a deeper folder was reported" "$out" || ok "--docs: a path some tracked file ends with exists"
 
+# TASK-295: the workflow's block is the workflow's text, which the side cannot edit, so its paths
+# are skipped; a path marked (planned) is skipped like (removed); a stale path after the block's
+# END is still reported, its line counted through the block.
+cat > "$R/backend/CLAUDE.md" <<'MD'
+# Backend
+<!-- WORKFLOW-BLOCK:START -->
+- The workflow's text: `product/SPEC.md`, `backend/src/generated/schema.ts`.
+<!-- WORKFLOW-BLOCK:END -->
+- Stale after the block: `backend/src/after/Block.java`.
+- Code goes here: `app/Services/Billing.php` (planned), `backend/src/jobs/` (Planned for TASK-9).
+MD
+: > "$R/backend/ARCHITECT.md"
+out=$(cd "$R" && bash "$C" --docs --side backend 2>&1); rc=$?
+grep -q 'STALE .*\(product/SPEC.md\|schema.ts\)' <<<"$out" && ko "--docs: a path inside the WORKFLOW-BLOCK was reported" "$out" || ok "--docs: paths inside the WORKFLOW-BLOCK are skipped (the workflow's text)"
+grep -q 'STALE .*\(Billing.php\|src/jobs\)' <<<"$out" && ko "--docs: a path marked (planned) was reported" "$out" || ok "--docs: a path marked (planned) is not reported"
+grep -q 'STALE .*backend/CLAUDE.md:5 .*backend/src/after/Block.java' <<<"$out" && [ "$rc" -eq 1 ] && ok "--docs: near miss — a stale path after the block's END is reported, with its line" || ko "--docs after-block near miss" "rc=$rc $out"
+# A START with no END: the rest of the file is the block's, as apply-updates' block_of reads it.
+printf '%s\n' '<!-- WORKFLOW-BLOCK:START -->' '- `backend/src/unclosed/Gone.java`' > "$R/backend/CLAUDE.md"
+out=$(cd "$R" && bash "$C" --docs --side backend 2>&1); rc=$?
+[ "$rc" -eq 0 ] && ok "--docs: a START with no END skips to the end of the file" || ko "--docs unclosed block" "rc=$rc $out"
+
 SUMMARY=1
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

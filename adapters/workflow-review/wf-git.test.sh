@@ -27,8 +27,10 @@ setup() {
     && git add -A && git commit -qm init )
   ( cd "$C" && echo 'wf v1' > WORKFLOW.md && echo task > backend/TASK.md && echo n > "product/notes é.md" \
     && echo SECRET=1 > product/.env && mkdir -p frontend && echo f > frontend/TASK.md )
-  printf '%s\n' '# ── AI dev workflow — test block' /WORKFLOW.md /backend/TASK.md /backend/TEST_GUIDE.md /product/ /frontend/TASK.md '# ── end AI dev workflow (test)' >> "$C/.git/info/exclude"
+  printf '%s\n' '# ── AI dev workflow — test block' /WORKFLOW.md /backend/TASK.md /backend/TEST_GUIDE.md /product/ /frontend/TASK.md /adapters/ '# ── end AI dev workflow (test)' >> "$C/.git/info/exclude"
   cp "$SRC" "$W"; chmod +x "$W"
+  # The project's own env-file rules, as a scaffold ships them: wf-git reads them from the project.
+  mkdir -p "$C/adapters/secret-sweep" && cp "$HERE/../secret-sweep/env-files.sh" "$HERE/../secret-sweep/env-files.txt" "$C/adapters/secret-sweep/"
   export WF_PROJECT="$C" WF_HISTORY_DIR="$H" TMPDIR="$S/tmp"
   "$W" init >/dev/null
 }
@@ -164,6 +166,35 @@ git --git-dir="$R" config --unset core.fsmonitor
 # log validates paths even with no HEAD (fresh repo)
 out=$(WF_HISTORY_DIR="$S/empty" "$W" init >/dev/null 2>&1; WF_HISTORY_DIR="$S/empty" "$W" log /etc/passwd 2>&1); [[ $? -eq 2 ]] && ok "log validates paths before HEAD check" || ko "log" "$out"
 
+# ---------------------------------------------------------------- real env files (TASK-292)
+# The review repo commits with hooks off, so no pre-commit guard sees it: a real env file the block
+# names (the tooling .env.workflow) or one inside a block folder with no .gitignore rule must be
+# skipped by wf-git itself. Its names-only template is versioned like any doc.
+setup "$SBX/env"
+printf '%s\n' '# ── AI dev workflow' /WORKFLOW.md /.env.workflow /.env.workflow.example /product/ '# ── end AI dev workflow' > "$C/.git/info/exclude"
+: > "$C/.gitignore"
+echo PLANE_API_KEY=x > "$C/.env.workflow"; echo PLANE_API_KEY= > "$C/.env.workflow.example"; echo T=1 > "$C/product/.env.local"
+out=$("$W" commit baseline WORKFLOW.md .env.workflow .env.workflow.example product/ 2>&1); rc=$?
+files=$(git -c core.quotePath=false --git-dir="$R" ls-tree -r --name-only HEAD 2>/dev/null)
+[[ $rc -eq 0 && "$files" != *".env.workflow"$'\n'* && "$files" != *$'\n'".env.workflow" && "$(grep -cx '.env.workflow' <<<"$files")" == 0 ]] \
+  && ok "a real env file the block names is never versioned" || ko "block env file" "rc=$rc $files / $out"
+[[ "$out" == *"skipped (a real env file, never versioned here): .env.workflow"* ]] && ok "the skip is announced" || ko "env warning" "$out"
+grep -qx '.env.workflow.example' <<<"$files" && ok "its names-only template is versioned" || ko "env template" "$files"
+[[ "$files" != *product/.env.local* ]] && ok "a real env file in a block folder with no .gitignore rule is never versioned" || ko "folder env" "$files"
+out=$("$W" status .env.workflow product/ 2>/dev/null); [[ "$out" != *"product/.env.local"* && "$out" != *$'\t'".env.workflow"* ]] && ok "status never lists one" || ko "status env" "$out"
+# One an older wf-git already approved is refused, never silently frozen: its values are in this history.
+( GIT_INDEX_FILE="$S/idx" git --git-dir="$R" --work-tree="$C" read-tree HEAD && GIT_INDEX_FILE="$S/idx" git --git-dir="$R" --work-tree="$C" add -f .env.workflow \
+  && t=$(GIT_INDEX_FILE="$S/idx" git --git-dir="$R" write-tree) && git --git-dir="$R" update-ref HEAD "$(git --git-dir="$R" commit-tree "$t" -p HEAD -m old)" )
+out=$("$W" commit again WORKFLOW.md .env.workflow 2>&1); [[ $? -eq 2 && "$out" == *"already approved here — rotate"* ]] && ok "an env file approved earlier refuses and says rotate" || ko "held env" "$out"
+# A rule inherited from the environment never replaces the project's (it once switched the guard off).
+rm -rf "$R"; "$W" init >/dev/null
+out=$(ENV_RE=zzz TPL_RE=zzz "$W" commit inherit WORKFLOW.md .env.workflow 2>&1)
+! git --git-dir="$R" ls-tree -r --name-only HEAD 2>/dev/null | grep -qx '.env.workflow' && ok "an ENV_RE in the environment does not disable the guard" || ko "inherited ENV_RE" "$out"
+# Fail closed: without the project's env-file rules nothing can tell a real env file apart.
+mv "$C/adapters/secret-sweep/env-files.sh" "$S/env-files.sh"
+expect_refused "without the env-file reader every command refuses" commit again WORKFLOW.md
+mv "$S/env-files.sh" "$C/adapters/secret-sweep/env-files.sh"
+
 # ---------------------------------------------------------------- new in the shared adapter
 setup "$SBX/c"
 # Config, not location: the same copy serves a second project given only a different WF_PROJECT.
@@ -196,6 +227,7 @@ WTC="$SBX/wt/client"; WTP="$SBX/wt/linked"; mkdir -p "$WTC"
 ( cd "$WTC" && git init -q && echo code > app.js && git add -A && git commit -qm init && git worktree add -q "$WTP" 2>/dev/null )
 printf '%s\n' '# ── AI dev workflow' /WORKFLOW.md '# ── end AI dev workflow' >> "$WTC/.git/info/exclude"
 echo wf > "$WTP/WORKFLOW.md"
+for d in "$WTC" "$WTP"; do mkdir -p "$d/adapters/secret-sweep" && cp "$HERE/../secret-sweep/env-files."{sh,txt} "$d/adapters/secret-sweep/"; done
 WF_PROJECT="$WTP" WF_HISTORY_DIR="$SBX/wt/h" "$W" init >/dev/null 2>&1
 out=$(WF_PROJECT="$WTP" WF_HISTORY_DIR="$SBX/wt/h" "$W" commit baseline WORKFLOW.md 2>&1); rc=$?
 [[ $rc -eq 0 && "$(git --git-dir="$SBX/wt/h/repo.git" ls-tree -r --name-only HEAD 2>/dev/null)" == "WORKFLOW.md" ]] \

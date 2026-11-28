@@ -174,12 +174,35 @@ assert_safe_name() {
   case "/$1/" in */../*|*/./*|*//*) die "unsafe path in the review repo, refusing: $1" ;; esac
 }
 
+# What counts as a real env file is the project's one definition, the one its pre-commit hook reads.
+# The review repo commits with hooks off, so that hook never guards it: a real env file the block
+# names (the tooling .env.workflow) or one in a block folder that no .gitignore matches would
+# otherwise be versioned here, values and all (TASK-292). Without the rules, refuse: fail closed.
+ENV_RULES="$WORK_TREE/adapters/secret-sweep/env-files.sh"
+ENV_LOADED=""   # our own flag: an ENV_RE inherited from the environment must never stand in for the rules
+load_env_rules() {
+  [[ -z "$ENV_LOADED" ]] || return 0
+  [[ -f "$ENV_RULES" ]] || die "cannot tell real env files apart: $ENV_RULES is missing — refusing (copy adapters/secret-sweep/ from the workflow)"
+  # shellcheck source=/dev/null
+  . "$WORK_TREE/adapters/secret-sweep/env-files.sh"
+  env_files_load "${ENV_RULES%.sh}.txt" \
+    || die "cannot tell real env files apart: ${ENV_RULES%.sh}.txt is missing or malformed — refusing"
+  declare -F env_matches >/dev/null || die "cannot tell real env files apart: $ENV_RULES defines no env_matches — refusing"
+  ENV_LOADED=1
+}
+# Called inside `if`, where a failure reads as "not an env file": so it refuses rather than answer unloaded.
+is_real_env() {
+  [[ -n "$ENV_LOADED" ]] || die "internal: env-file rules not loaded"
+  env_matches "$ENV_RE" "$1" && ! env_matches "$TPL_RE" "$1"
+}
+
 # Workflow files under PATHS: untracked or still-committed in the client repo, plus anything the
 # review repo holds in IDX (so deletions are seen) — all filtered through the block. Files the work
-# tree's .gitignore matches (a .env inside a workflow folder) are never versioned here.
+# tree's .gitignore matches, and real env files, are never versioned here.
 CANDIDATES=()
 collect_candidates() {
   local raw="$WORK/raw" sorted="$WORK/sorted" ign="$WORK/ignored" held="$WORK/held"
+  load_env_rules
   : > "$raw"
   cg ls-files -z --others --ignored --exclude-from="$PATTERNS_FILE" -- "${PATHS[@]}" >> "$raw"
   cg ls-files -z --cached --ignored --exclude-from="$PATTERNS_FILE" -- "${PATHS[@]}" >> "$raw"
@@ -206,6 +229,12 @@ collect_candidates() {
   while IFS= read -r -d '' f; do
     assert_safe_name "$f"
     [[ -z "${skip[$f]:-}" ]] || continue
+    if is_real_env "$f"; then
+      # Already in an approved commit: its values are in this history; skipping would hide that.
+      [[ -z "${inidx[$f]:-}" ]] || die "$f is a real env file and is already approved here — rotate its values; this review repo's history holds them"
+      echo "wf-git: skipped (a real env file, never versioned here): $f" >&2
+      continue
+    fi
     # Listed by the client index but gone from disk and never approved: nothing to record.
     [[ -e "$WORK_TREE/$f" || -L "$WORK_TREE/$f" || -n "${inidx[$f]:-}" ]] || continue
     CANDIDATES+=("$f")

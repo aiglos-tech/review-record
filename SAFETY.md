@@ -9,7 +9,7 @@ This page is for an engineer deciding whether to install the workflow. It lists 
 ## In short
 
 - **One optional dependency.** The live mock check (`adapters/live-ui-check/`) needs Playwright, which you install yourself, pinned, as a dev dependency of your own project. The workflow never bundles or installs it, and nothing else uses it. Otherwise nothing is installed from a package registry: the scripts need `bash`, `git`, standard Unix tools, and Node 18+ for the JavaScript adapters, and every other Node module they load is built into Node.
-- **Three git hooks, which run on every commit** once `git config core.hooksPath .githooks` is set (the scaffold sets it, unless your repo already has hooks of its own). They never push and never contact the network.
+- **Four git hooks: three run on every commit, one on every push,** once `git config core.hooksPath .githooks` is set (the scaffold sets it, unless your repo already has hooks of its own). They never push and never contact the network. The push hook refuses a push made with no terminal, as an agent's usually is, and asks on yours.
 - **Two network destinations, and both are opt-in:** your task tracker, when you run the tracker sync; and Anthropic's token-counting API, only with `measure-context.sh --exact`. The live mock check also opens your own running app, at the address its check file gives.
 - **A running batch holds the machine awake, and on the performance profile,** until the batch ends or 14 hours pass, whichever comes first (`adapters/batch/hold.sh`). It never holds the lid: a closed laptop still sleeps.
 - **A server the agent starts for you is recorded and stopped** (`adapters/procs/procs.sh`): it runs a dev server or watcher in its own process group, records it in `.git/wf-procs/`, and stops only what it recorded. At start-up it lists what earlier sessions left running and stops nothing.
@@ -18,17 +18,18 @@ This page is for an engineer deciding whether to install the workflow. It lists 
 
 ## The git hooks
 
-They live in `.githooks/` and run only after `core.hooksPath` points there. `git commit --no-verify` skips `pre-commit` and `commit-msg` for one commit; git never skips `prepare-commit-msg`.
+They live in `.githooks/` and run only after `core.hooksPath` points there. `git commit --no-verify` skips `pre-commit` and `commit-msg` for one commit; git never skips `prepare-commit-msg`. `git push --no-verify` skips `pre-push`.
 
-**Your own hooks stay yours.** If the folder `core.hooksPath` points at already holds hooks of your own, or, where it is not set, `.githooks/` or `.git/hooks/` does, the scaffold installs none of these three and leaves the setting alone. A hook is an executable file; anything else there does not count. A `core.hooksPath` naming a folder that does not exist yet (your tooling creates it at install) is left alone too, unless it is `.githooks/`. Unless an earlier install left the workflow's `pre-commit` there and git runs that folder, it does not run, so nothing re-emits on commit and the secret guard is off. The workorder prints one command that adds `prepare-commit-msg` and `commit-msg` to your folder; running it is your choice, and nothing runs it for you.
+**Your own hooks stay yours.** If the folder `core.hooksPath` points at already holds hooks of your own, or, where it is not set, `.githooks/` or `.git/hooks/` does, the scaffold installs none of these four and leaves the setting alone. A hook is an executable file; anything else there does not count. A `core.hooksPath` naming a folder that does not exist yet (your tooling creates it at install) is left alone too, unless it is `.githooks/`. Unless an earlier install left the workflow's `pre-commit` there and git runs that folder, it does not run, so nothing re-emits on commit and the secret guard is off. The workorder prints one command that adds `prepare-commit-msg` and `commit-msg` to your folder; running it is your choice, and nothing runs it for you.
 
 - **`pre-commit`** blocks a commit that stages a real env file (`.env`, `.env.local`, …; `.env.example` is allowed) or a line that looks like a private key or API token. If its rule files are missing or unusable, it refuses the commit rather than skip the check. It also blocks an unanswered reviewer-question marker. It holds every commit while a workflow upgrade is applied and not yet committed (`UPGRADE_WORKORDER.md` marked applied), so no commit carries half of one. It **writes** only generated files: the file index inside each workspace's `CLAUDE.md`, the `AGENTS.md` files compiled from `WORKFLOW.md` and each `CLAUDE.md`, and `.claude/skills/` compiled from `skills/`. What it **adds to the commit** is built from what you staged, and only goes in when you staged that file or its source. A file you left unstaged, or the unstaged part of a staged file, stays out of the commit. An `AGENTS.md` that is your own (no "EMITTED Binding" first line) is never touched.
 - **`prepare-commit-msg`** removes trailers that credit a coding agent or AI host (for example `Co-authored-by: <tool>`) from the commit message. Human co-authors are kept.
 - **`commit-msg`** rejects the commit if such a trailer is still there.
+- **`pre-push`** refuses a push when no terminal is attached, which is how a coding agent usually runs its commands, and asks *push to `<remote>`? [y/N]* on yours, reading the answer from `/dev/tty` (in line mode, put back after); a push from a background job counts as no terminal. `WORKFLOW_ALLOW_PUSH=1` lets a push with no terminal through, for your editor's Push button or a script of yours. It writes no file. A guardrail, never the only stop: what it cannot stop is in [`adapters/push-guard/`](./adapters/push-guard/README.md), with an optional deny for one host.
 
 ## The network
 
-- **Your task tracker** (`adapters/plane/sync-plane.js`). The address and token come from the `.env` at the repository root (`PLANE_URL`, `PLANE_API_TOKEN`). It sends each task's title, status, priority and description from `TASK.md`. It runs only when someone runs the sync. `--dry-run` reads the board and writes nothing.
+- **Your task tracker** (`adapters/plane/sync-plane.js`). The address and token come from `.env.workflow` at the repository root (`PLANE_URL`, `PLANE_API_TOKEN`). It sends each task's title, status, priority and description from `TASK.md`. It runs only when someone runs the sync. `--dry-run` reads the board and writes nothing.
 - **Anthropic's token-counting API** (`api.anthropic.com`, `adapters/measure/measure-context.sh`). Only with `--exact` or `--calibrate`, and only with `ANTHROPIC_API_KEY` set. It sends the text of the docs each persona reads at start-up, to count their tokens. Without the flag, the script estimates locally and sends nothing.
 
 - **Your own running app** (`adapters/live-ui-check/live-ui-check.mjs`). The live mock check opens the address in the screen's check file (usually `http://localhost:<port>`) in a headless browser, and loads the mock as a local file. It answers API calls the check file fakes without sending them on. It runs only when the agent runs the check, and never starts your app.
@@ -38,7 +39,7 @@ Nothing else in the workflow opens a connection. No telemetry, no update check.
 ## Outside the repository
 
 - **The tracker sync's record** (`sync-plane.js`). This is the list of task ids this checkout last synced, used to refuse an accidental overwrite. It is kept in `.git/ai-dev-workflow/sync-plane/`; only when the repo has no `.git` is it kept in `~/.ai-dev-workflow/sync-plane/` instead.
-- **Client-repo mode's review history** (`adapters/workflow-review/wf-git`). This is a git repository of the workflow's own docs, kept outside the project so the client's repo never carries it. The default is `~/.ai-dev-workflow/history/<project>/`, or whatever `--history-dir` / `WF_HISTORY_DIR` gives. It has no remote and is never pushed. A project that does not use client-repo mode never creates it.
+- **Client-repo mode's review history** (`adapters/workflow-review/wf-git`). This is a git repository of the workflow's own docs, kept outside the project so the client's repo never carries it. The default is `~/.ai-dev-workflow/history/<project>/`, or whatever `--history-dir` / `WF_HISTORY_DIR` gives. It has no remote and is never pushed, and it never holds a real env file. A project that does not use client-repo mode never creates it.
 - **The coding host's logs, read only** (`adapters/measure/task-cost-claude-code.js`). This is the per-task cost report. It reads Claude Code's session logs under `~/.claude/projects/` (or `--logs`) and prints a summary. It writes nothing.
 - **The context check** (`adapters/context-check/context-check.js`). It reads the current session's Claude Code log (with `--print`, the newest under `~/.claude/projects/`) to tell the agent when the session has grown costly. It writes only `.git/context-check/<session>`, inside the checkout. Run as a prompt hook, it runs on every prompt you send, and only once you add it to your own settings; nothing installs it.
 - **The diff opener's base copies** (`adapters/diff-open/diff-open.sh`). These are copies of the old version of each file it opens, kept in `.git/diff-open/` inside the checkout so the diff opens in this project's editor window. Folders older than a day are deleted on the next run. In a linked worktree or a submodule, where `.git` is not a folder, they go under the system temp directory instead, with the same pruning.
@@ -71,7 +72,8 @@ One row per thing the code does. The test reads the first two columns: **Kind** 
 | hook | `pre-commit` | `.githooks/` | Secret, env-file and question-marker guard; refreshes generated files and commits only what you staged |
 | hook | `prepare-commit-msg` | `.githooks/` | Removes agent/host attribution trailers from the message |
 | hook | `commit-msg` | `.githooks/` | Rejects a message that still has one |
-| network | `(configured) adapters/plane/sync-plane.js` | tracker sync | Your tracker at `PLANE_URL` from `.env`; sends task cards; only when you sync |
+| hook | `pre-push` | `.githooks/` | Refuses a push with no terminal, or from a background job, unless `WORKFLOW_ALLOW_PUSH=1`; asks on one, reading `/dev/tty`; writes nothing |
+| network | `(configured) adapters/plane/sync-plane.js` | tracker sync | Your tracker at `PLANE_URL` from `.env.workflow`; sends task cards; only when you sync |
 | network | `api.anthropic.com` | `measure-context.sh` | Token counting; only with `--exact`/`--calibrate` and `ANTHROPIC_API_KEY`; sends the start-up docs' text |
 | network | `(configured) adapters/live-ui-check/live-ui-check.mjs` | live mock check | Your running app at the check file's `url`; checks the port is open, then loads it in the browser |
 | network | `(configured) adapters/live-ui-check/live-ui-check.test.sh` | test | A throwaway local server on a free port, in a sandbox |
@@ -96,7 +98,8 @@ One row per thing the code does. The test reads the first two columns: **Kind** 
 | program | `caffeinate` | batch hold | The same on macOS |
 | program | `powerprofilesctl` | batch hold | Holds the performance profile while a batch runs; released when it ends |
 | program | `nohup` | batch hold, background processes | Lets the process outlive the shell that started it |
-| program | `ps` | batch hold, background processes | Checks the recorded process is still the one started before signalling it |
+| program | `ps` | batch hold, background processes, `pre-push` | Checks the recorded process is still the one started before signalling it; in `pre-push`, whether the push runs in the terminal's foreground |
+| program | `stty` | `pre-push` | Puts the terminal in line mode for the push question, and back after |
 | program | `date` | batch hold, background processes | The time a hold or a process started |
 | program | `(configured) adapters/system-map/structure-check.mjs` | Structure check | Floorplan's `scan.mjs` and `build.mjs`, under `node`, from the pinned copy `--floorplan` names; optional |
 | program | `(configured) adapters/agents/emit-agents.test.sh` | test | `git` through a variable, in a sandbox |
@@ -142,4 +145,4 @@ One row per thing the code does. The test reads the first two columns: **Kind** 
 | program | `md5sum` | tests | Comparing file contents |
 <!-- SAFETY:ALLOW END -->
 
-There are no `import` rows: the payload loads no module that is not built into Node.
+The one `import` row is optional: Playwright, for the live mock check, your project's own dependency. Nothing else in the payload loads a module that is not built into Node.

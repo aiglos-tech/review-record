@@ -38,7 +38,10 @@ trim() { sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$1"; }
 # root (a doc home or a declared code path in STACK.md), or a folder plus a file extension.
 # Excluding noise shape by shape still left ~80% false reports (import paths, a/b phrases,
 # convention names), and a check that is mostly wrong gets skipped. A bare name is never a path.
-# A path cited on purpose as gone is written `path` (removed …) and skipped.
+# A path cited on purpose as gone is written `path` (removed …), one not written yet `path` (planned …);
+# both are skipped. Text between the WORKFLOW-BLOCK markers is skipped (TASK-295): it is the workflow's,
+# copied verbatim by an upgrade, so the side cannot fix a path there. Markers are whole lines, matched
+# as apply-updates.sh reads them; a START with no END runs to the end of the file.
 if [ "$DOCS" -eq 1 ]; then
   [ -n "$SIDE" ] || { echo "--docs needs --side <side>" >&2; exit 2; }
   dir=${SIDE%/}; found=0
@@ -55,9 +58,14 @@ if [ "$DOCS" -eq 1 ]; then
   in_repo() { awk -v p="$1" '$0 == p || substr($0, length($0) - length(p)) == "/" p || index($0, p "/") == 1 || index($0, "/" p "/") { hit = 1; exit } END { exit !hit }' <<<"$tracked"; }
   for doc in "$dir/CLAUDE.md" "$dir/ARCHITECT.md"; do
     [ -f "$doc" ] || continue
-    n=0
+    n=0; inblock=0
     while IFS= read -r line || [ -n "$line" ]; do
       n=$((n+1))
+      case "$line" in
+        '<!-- WORKFLOW-BLOCK:START -->') inblock=1; continue ;;
+        '<!-- WORKFLOW-BLOCK:END -->')   inblock=0; continue ;;
+      esac
+      [ "$inblock" -eq 1 ] && continue
       while IFS= read -r tok; do
         [ -n "$tok" ] || continue
         # Not paths: placeholders, globs, URLs, commands, flags, package names (@scope/x), URL routes (/x),
@@ -73,7 +81,7 @@ if [ "$DOCS" -eq 1 ]; then
         git check-ignore -q -- "$p" 2>/dev/null && continue
         git check-ignore -q -- "$dir/$p" 2>/dev/null && continue
         echo "STALE        $doc:$n  \`$tok\` — no such path from $dir/, the root, or as the end of a tracked path"; found=1
-      done < <(ticks "$(sed -E 's/`[^`]*`[[:space:]]*\([Rr]emoved//g' <<<"$line")")
+      done < <(ticks "$(sed -E 's/`[^`]*`[[:space:]]*\(([Rr]emoved|[Pp]lanned)//g' <<<"$line")")
     done < "$doc"
   done
   [ "$found" -eq 0 ] && echo "✔ every path in $dir/CLAUDE.md and $dir/ARCHITECT.md exists"

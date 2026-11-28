@@ -33,7 +33,7 @@ Do NOT plan features, generate tasks, or answer architectural questions until yo
 
 ### Self-review before declaring done (BUILD — MANDATORY)
 
-**Canonical:** [`../WORKFLOW.md` → Self-review](../WORKFLOW.md#self-review-before-declaring-done-build--mandatory). This side's **high-risk surfaces → the `high` tier:** security/auth (authn filters, role/authorization gates), money (pricing, payments, currency/decimal math), payments/webhooks, data integrity (migrations, schema/entity changes, state machines), or a public API-contract change another side consumes. Everything else → `medium`.
+**Canonical:** [`../WORKFLOW.md` → Self-review](../WORKFLOW.md#self-review-before-declaring-done-build--mandatory). This side's **high-risk surfaces → the `high` tier:** auth/session (authentication, role/authorization gates), money (pricing, payments, currency/decimal math), payments/webhooks, data integrity (migrations, schema/entity changes, state machines), or a public API-contract change another side consumes. Everything else → `medium`.
 
 ---
 

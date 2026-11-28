@@ -21,7 +21,7 @@
 | Test framework | `n/a — no frontend side` |
 | Styling | `n/a — no frontend side` |
 | **Shared** | |
-| Task tracker | **Plane** (one-way sync from `TASK.md`; key prefixes `BE-` backend / `FE-` frontend / `PD-` product / `IN-` infra / `LG-` legal — each side that has a `TASK.md`; credentials in the repo-root `.env`, prefix and side label as flags in each side's command) |
+| Task tracker | `none` — a local-only board: no side runs a sync. To wire **Plane** later, set this row to Plane (one-way sync from `TASK.md`, key prefix `BE-` backend) with credentials in the repo-root `.env.workflow`, prefix and side label as flags in the side's command |
 | Persona — backend | `Ledger` |
 | Persona — frontend | `n/a — no frontend side` |
 | Persona — product (Product Lead) | `n/a — no product workspace` |

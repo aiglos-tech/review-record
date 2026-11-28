@@ -325,5 +325,63 @@ bash "$HERE/../index/emit-index.sh" --target "$G" >/dev/null 2>&1
 grep -q 'batches/TASK-1.md' "$G/backend/CLAUDE.md" && grep -q 'NEW.md' "$G/backend/CLAUDE.md" && ! grep -q 'TOO-DEEP' "$G/backend/CLAUDE.md" \
   && ok "index outside a git repo: falls back to listing the directory" || ko "index outside a git repo" "$(grep '^- ' "$G/backend/CLAUDE.md" | tr '\n' ' ')"
 
+# Where the workflow keeps its own docs out of git, the index still lists them (TASK-296).
+# Client-repo mode: the private block in info/exclude names the workflow's paths. A doc it names is
+# listed as a tracked one would be; a doc the client's own .gitignore matches stays out (wf-git never
+# versions it either), even inside a folder the block names.
+IX="$HERE/../index/emit-index.sh"
+block='- [`CLAUDE.md`](./CLAUDE.md) - [`README.md`](./README.md) - [`docs/A.md`](./docs/A.md) '
+K="$SBX/client-block"; mkdir -p "$K/backend/docs" "$K/product"; git -C "$K" init -q
+printf '# be\n<!-- INDEX:START -->\n<!-- INDEX:END -->\n' > "$K/backend/CLAUDE.md"
+printf '# product\n<!-- INDEX:START -->\n<!-- INDEX:END -->\n' > "$K/product/CLAUDE.md"
+for f in backend/README.md backend/docs/A.md backend/docs/MOCKUP.md backend/LATE.md product/BRIEF.md; do echo x > "$K/$f"; done
+printf '/backend/docs/MOCKUP.md\n' > "$K/.gitignore"
+printf '# git ls-files --others --exclude-from=.git/info/exclude\n# ── AI dev workflow (private)\n/backend/CLAUDE.md\n/backend/docs/\n# a comment\n/product/\n# ── end AI dev workflow\n/backend/LATE.md\n' >> "$K/.git/info/exclude"
+git -C "$K" add .gitignore backend/README.md
+bash "$IX" --target "$K" >/dev/null 2>&1
+got=$(sed -n '/INDEX:START/,/INDEX:END/p' "$K/backend/CLAUDE.md" | grep '^- ' | tr '\n' ' ')
+[[ "$got" == "$block" ]] && ok "index, client-repo mode: the block's docs are listed; the client's .gitignore and a line after the block still keep theirs out" || ko "index, client-repo block" "$got"
+got=$(sed -n '/INDEX:START/,/INDEX:END/p' "$K/product/CLAUDE.md" | grep '^- ' | tr '\n' ' ')
+[[ "$got" == '- [`BRIEF.md`](./BRIEF.md) - [`CLAUDE.md`](./CLAUDE.md) ' ]] && ok "index, client-repo mode: a side the block names whole is listed whole" || ko "index, client-repo block, whole side" "$got"
+got=$(cd "$K" && printf '# be\n<!-- INDEX:START -->\n<!-- INDEX:END -->\n' | GIT_DIR="$K/.git" bash "$IX" --render backend | grep '^- ' | tr '\n' ' ')
+[[ "$got" == "$block" ]] && ok "index --render, client-repo mode with GIT_DIR set (the hook's path): the same listing" || ko "index, client-repo block with GIT_DIR" "$got"
+
+# The project's .gitignore keeps the whole workflow out (find-the-word): every doc is ignored, so the
+# doc home's directory is listed — a gitignored side never reaches a commit, so nothing false is committed.
+W="$SBX/all-ignored"; mkdir -p "$W/backend/batches"; git -C "$W" init -q
+printf '# be\n<!-- INDEX:START -->\n- [`CLAUDE.md`](./CLAUDE.md)\n<!-- INDEX:END -->\n' > "$W/backend/CLAUDE.md"
+echo x > "$W/backend/SPEC.md"; echo x > "$W/backend/batches/TASK-1.md"; printf '/backend/\n' > "$W/.gitignore"
+out=$(bash "$IX" --target "$W" 2>&1); rc=$?
+got=$(sed -n '/INDEX:START/,/INDEX:END/p' "$W/backend/CLAUDE.md" | grep '^- ' | tr '\n' ' ')
+[[ $rc -eq 0 && "$got" == '- [`CLAUDE.md`](./CLAUDE.md) - [`SPEC.md`](./SPEC.md) - [`batches/TASK-1.md`](./batches/TASK-1.md) ' ]] \
+  && ok "index, every doc gitignored: the directory is listed, not an empty index" || ko "index, all gitignored (exit $rc)" "$got"
+
+# The guard: a listing without the doc home's CLAUDE.md is wrong (git sees none of the side's docs —
+# here a nested repo), and a non-empty index is never emptied by it without a word.
+Q="$SBX/guard"; mkdir -p "$Q/backend"; git -C "$Q" init -q; git -C "$Q/backend" init -q
+idx='# be\n<!-- INDEX:START -->\n- [`CLAUDE.md`](./CLAUDE.md)\n- [`SPEC.md`](./SPEC.md)\n<!-- INDEX:END -->\n'
+printf "$idx" > "$Q/backend/CLAUDE.md"; echo x > "$Q/backend/SPEC.md"; before=$(md5sum < "$Q/backend/CLAUDE.md")
+err=$(bash "$IX" --target "$Q" 2>&1 >/dev/null); rc=$?
+[[ $rc -eq 1 && "$(md5sum < "$Q/backend/CLAUDE.md")" == "$before" ]] && grep -q 'backend/CLAUDE.md' <<<"$err" && grep -q 'left as it was' <<<"$err" \
+  && ok "index guard: a listing without CLAUDE.md leaves a non-empty index unchanged, says why on stderr, exits 1" || ko "index guard (exit $rc)" "$err"
+got=$(cd "$Q" && printf "$idx" | bash "$IX" --render backend 2>/dev/null); rc=$?
+[[ $rc -eq 1 && "$got" == "$(printf "$idx")" ]] && ok "index guard, --render: prints its input unchanged and exits 1" || ko "index guard --render (exit $rc)" "$got"
+printf '# be\n<!-- INDEX:START -->\n<!-- INDEX:END -->\n' > "$Q/backend/CLAUDE.md"
+bash "$IX" --target "$Q" >/dev/null 2>&1 && ok "index guard: an index already empty is no refusal" || ko "index guard refused an empty index"
+
+# The hook shows the guard's message, and still commits (the index is a convenience). The guard is
+# met here through a CLAUDE.md that is a symlink, which the listing never names; the staged spine
+# makes the hook refresh, and the staged doc makes backend/ a side the commit touched.
+V="$SBX/hook-guard"; hook_repo "$V"; mkdir -p "$V/adapters/index" "$V/backend"; cp "$IX" "$V/adapters/index/"
+printf "$idx" > "$V/backend/PERSONA.md"; ln -s PERSONA.md "$V/backend/CLAUDE.md"
+git -C "$V" "${H[@]}" add -A && git -C "$V" "${H[@]}" commit -qm init --no-verify >/dev/null 2>&1
+echo x > "$V/backend/NEW.md"; echo "# spine v2" > "$V/WORKFLOW.md"; git -C "$V" add backend/NEW.md WORKFLOW.md
+if out=$(git -C "$V" "${H[@]}" commit -qm new 2>&1); then
+  grep -q 'left as it was' <<<"$out" && grep -q 'file index may be stale' <<<"$out" \
+    && ok "hook: the index guard's reason is shown, and the commit goes through" || ko "hook: the guard's message was swallowed" "$out"
+else
+  ko "hook blocked a commit over the index guard" "$out"
+fi
+
 echo "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

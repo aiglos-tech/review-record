@@ -23,7 +23,7 @@ This directory is the **Binding** — the concrete implementation for **Plane**.
 2. **The board must have these states** (exact names): `Todo`, `In Progress`, `Blocked`, `Done`.
    _(Plane's `Backlog` state is intentionally never a target — it's your manual idea space.)_
 3. **Create any labels** your `Category` values map to (Project settings → Labels). Default map: `Frontend`, `Backend`, `Infrastructure`.
-4. **Fill the gitignored repo-root `.env`** — one file every side shares, separate from each app's `.env` ([one tooling `.env`](../../WORKFLOW.md#one-env-at-the-code-root)); never commit it — see [`WORKFLOW.md` → Secrets & environment](../../WORKFLOW.md#secrets--environment)):
+4. **Fill `.env.workflow` at the repo root** — the workflow's own file, every side shares it, separate from each app's `.env` ([the tooling file](../../WORKFLOW.md#one-env-at-the-code-root)); its names are in `.env.workflow.example`. It is ignored (in client-repo mode, excluded, and never versioned by the review repo); never commit it — see [`WORKFLOW.md` → Secrets & environment](../../WORKFLOW.md#secrets--environment):
 
 ```bash
 PLANE_URL=<plane host>              # e.g. https://plane.example.com
@@ -38,8 +38,8 @@ The key prefix and side label are **not** set here: each side passes them as fla
 **Always dry-run first, then live.** Run from the workspace whose `TASK.md` you're syncing:
 
 ```bash
-node ../adapters/plane/sync-plane.js --dry-run --env ../.env --prefix BE- --side-label Backend   # preview; writes nothing
-node ../adapters/plane/sync-plane.js --env ../.env --prefix BE- --side-label Backend             # push TASK.md → Plane
+node ../adapters/plane/sync-plane.js --dry-run --env ../.env.workflow --prefix BE- --side-label Backend   # preview; writes nothing
+node ../adapters/plane/sync-plane.js --env ../.env.workflow --prefix BE- --side-label Backend             # push TASK.md → Plane
 ```
 
 Flags (all optional — everything is configuration):
@@ -50,7 +50,7 @@ Flags (all optional — everything is configuration):
 | `--root DIR` | cwd | base dir for relative paths |
 | `--tasks PATH` | `$TASKS_FILE` or `<root>/TASK.md` | which `TASK.md` to read |
 | `--archive PATH` | `TASK_ARCHIVE.md` beside the tasks file | its archive, read as part of the source; a missing file is an empty one |
-| `--env PATH` | `<root>/.env` | which env file to load — from a **doc home**, `--env ../.env`: the **repo-root** tooling `.env` every side shares ([one tooling `.env`](../../WORKFLOW.md#one-env-at-the-code-root)) |
+| `--env PATH` | `<root>/.env` | which env file to load — from a **doc home**, `--env ../.env.workflow`: the **repo-root** tooling file every side shares ([the tooling file](../../WORKFLOW.md#one-env-at-the-code-root)) |
 | `--prefix STR` | `$PLANE_KEY_PREFIX` or none | `external_id` prefix; also shown in the card title |
 | `--side-label STR` | `$PLANE_SIDE_LABEL` or the Category mapping | label every card with this side's label (e.g. `Backend`) |
 | `--adopt` | off | allow UPDATE when a **newly introduced** TASK id already exists on the board (hand-stamped card adoption). Default: **refuse** (mirror Principle) |
@@ -109,7 +109,7 @@ PLANE_LABEL_MAP={"Feature":"Feature","Bug":"Bug","Refactor":"Infrastructure"}
 
 ## Troubleshooting
 
-- **"Missing required env var(s)"** — fill `.env` (or export them); real process env always wins over the file.
+- **"Missing required env var(s)"** — fill the file `--env` names, `.env.workflow` (or export them); real process env always wins over the file.
 - **"Plane project has no state named X"** — create the state, or your board predates the required set.
 - **"has no label named X"** — create it, or fix `PLANE_LABEL_MAP`.
 - **429s** — handled automatically (honors `Retry-After`, then exponential backoff).

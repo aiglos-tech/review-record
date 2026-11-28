@@ -216,8 +216,9 @@ if [ "$emit_needed" -eq 1 ]; then
     if [ -f adapters/index/emit-index.sh ]; then
       # Word-split on purpose: workspace names are folder names without spaces.
       # shellcheck disable=SC2086
+      # Its stderr is shown: a refusal (an index it will not empty) says why there (TASK-296).
       if [ -n "$index_only" ]; then
-        bash adapters/index/emit-index.sh $index_only >/dev/null 2>&1 || \
+        bash adapters/index/emit-index.sh $index_only >/dev/null || \
           echo "  ! emit-index.sh failed — file index may be stale"
       fi
       for cl in */CLAUDE.md; do

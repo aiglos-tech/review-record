@@ -29,7 +29,7 @@ A side's persona docs are written at bootstrap and read at every start, and the 
 1. **Read the set:** this side's `CLAUDE.md` and `ARCHITECT.md`; the `SESSION_LOG.md` entries of the last 30 days, by date, not by position; `TASK.md` (open cards, and the ten newest closed); this side's Code paths row in [`STACK.md`](../../../STACK.md).
 2. **Compare** the persona with what the work shows:
    - rules the work no longer follows, or keeps working around;
-   - paths and commands that are stale — run `bash adapters/system-map/check-map.sh --docs --side <side>` first for the paths (a path kept on purpose as history is written `` `path` (removed …) `` and not reported), then check the commands;
+   - paths and commands that are stale — run `bash adapters/system-map/check-map.sh --docs --side <side>` first for the paths (a path kept on purpose as history is written `` `path` (removed …) ``, one not written yet `` `path` (planned …) ``, and neither is reported; nor is a path inside the `WORKFLOW-BLOCK`, which is the workflow's text, not this side's to fix), then check the commands;
    - init steps that read files that are gone, or miss one the work needs every time;
    - spine text restated instead of referenced — a copy is drift waiting to happen. **A Binding is not a copy:** it adds a path, command or checklist the spine lacks; text that only repeats a spine rule is a copy;
    - gotchas in the log that neither the persona nor a doc it points to carries yet.

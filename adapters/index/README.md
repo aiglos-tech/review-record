@@ -24,8 +24,16 @@ bash adapters/index/emit-index.sh --target . # explicit project root
 - **A gitignored doc is never listed.** Inside a git repo the listing is what git would carry:
   tracked docs plus untracked ones not ignored. A batch's report under `batches/` is gitignored;
   listed, the hook would commit an index naming a file the repo does not hold. Outside a repo
-  (scaffold's first run) there is no ignore list, so the directory is listed as it stands. A doc
-  home that is a git submodule gets an empty listing: from the project, git sees only the link.
+  (scaffold's first run) there is no ignore list, so the directory is listed as it stands.
+- **Except the docs the workflow itself keeps out of git.** In client-repo mode, a doc the private
+  block in `.git/info/exclude` names is listed as a tracked one would be (`wf-git` versions it),
+  unless the client's own `.gitignore` matches it too, which `wf-git` never versions either. Where
+  a doc home's `CLAUDE.md` is ignored otherwise (the project's `.gitignore` keeps the whole workflow
+  out), the directory is listed: none of it reaches a commit.
+- **An index is never emptied without a word.** A listing without the doc home's own `CLAUDE.md`
+  means git sees none of the side's docs (a doc home that is a git submodule, say). Where the index
+  already has entries it is left as it was, the reason goes to stderr, and the run exits 1
+  (`--render` prints its input unchanged). The hook shows that message and still commits.
 - **Docs only, never code paths.** Code location is declared per side in `STACK.md` and can run to
   thousands of files. This index exists so an agent can see which *docs* are present without
   listing directories.

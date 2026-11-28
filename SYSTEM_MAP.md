@@ -44,6 +44,8 @@ graph LR
 
 ## Seams
 
+A **trust boundary** is a seam too, so it gets a row: who may call a component, how far the token reaches, and what only the GitHub client may touch.
+
 | Seam | What it separates | Load-bearing? |
 |---|---|---|
 | github client ↔ core | The core never imports Octokit: it calls the `ChecksClient` interface, which only `src/github/**` implements. Tests mock one interface, and the token never reaches the core | Yes — the client merged into the core is a collapsed seam (CLAUDE.md → System structure) |
