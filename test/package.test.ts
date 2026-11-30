@@ -28,3 +28,18 @@ describe('package.json', () => {
     expect(deps === undefined || Object.keys(deps as object).length === 0).toBe(true);
   });
 });
+
+describe('README.md', () => {
+  // BRIEF §5.8: the README's setup must paste as is. A placeholder for this Action's own
+  // owner or the workflow link leaves a reader with a line that fails when run.
+  // The reader's own repo stays a placeholder (`owner/name`), so only these two are refused.
+  const readme = readFileSync(fileURLToPath(new URL('../README.md', import.meta.url)), 'utf8');
+
+  it('names the real owner of this Action, not a placeholder', () => {
+    expect(readme).not.toContain('<owner>/');
+  });
+
+  it('links the AI Dev Workflow, not a placeholder', () => {
+    expect(readme).not.toContain('(<link>)');
+  });
+});

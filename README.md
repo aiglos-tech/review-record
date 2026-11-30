@@ -31,7 +31,7 @@ In a workflow job that runs `on: pull_request`, add:
     permissions: { checks: write, contents: read }
     steps:
       - uses: actions/checkout@v4
-      - uses: <owner>/review-record@v1
+      - uses: aiglos-tech/review-record@v1
         with: { path: review-record.json }   # the default; omit it if your file is there
 ```
 
@@ -50,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: <owner>/review-record@v1
+      - uses: aiglos-tech/review-record@v1
 ```
 
 ### Inputs and outputs
@@ -193,7 +193,7 @@ jobs:
           name: review-record
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
-      - uses: <owner>/review-record@v1
+      - uses: aiglos-tech/review-record@v1
         with:
           sha: ${{ github.event.workflow_run.head_sha }}
 ```
@@ -211,7 +211,7 @@ In this pattern the Action cannot see the pull request title, so give the record
 For teams not using GitHub Actions, or reviewers that run elsewhere. It uses the same code as the Action. It needs Node 24 or later. `publish` also needs a token that is allowed to create check runs (below).
 
 ```bash
-npm i -g github:<owner>/review-record
+npm i -g github:aiglos-tech/review-record
 ```
 
 ```text
@@ -241,7 +241,7 @@ review-record holds no data. It has no server, no database and no telemetry: it 
 
 ## Built with the AI Dev Workflow
 
-Built with the [AI Dev Workflow](<link>).
+Built with the [AI Dev Workflow](https://github.com/theagester12345/ai-dev-workflow).
 
 ## Licence
 

@@ -22,7 +22,7 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-1. TASK-032 · BUILD · — (README, `test/package.test.ts`)
+_None open: TASK-032 closed 2026-11-30, approved; carded nothing (the review's 2 advisory findings dropped). The owner takes its commit to the master to close the §5 acceptance pass, then runs the release steps._
 
 _Order changed 2026-11-30: the master's acceptance pass answered (`backend/inbox/ai-dev-workflow-pro-20261130-01.md`): v1 passes once TASK-032 lands. Then the owner takes its commit to the master to close the pass; then the release steps. Its finding 3 (BRIEF §2.2 says Node 20, §5.9 names other repos) is the owner's brief to amend; nothing to build. Amended on the owner's word the same day (BRIEF revision note 2026-11-30)._
 
@@ -69,7 +69,8 @@ _None._
 ## TODO
 
 ### TASK-032: The README's setup and workflow link paste as is
-**Status:** TODO  
+**Status:** COMPLETED  
+**Completed:** 2026-11-30  
 **Priority:** High  
 **Duration:** 30 minutes  
 **Category:** Backend  
@@ -79,6 +80,7 @@ _None._
 **Source:** `ai-dev-workflow-pro-20261130-01.md` (the master's §5 acceptance pass, findings 1 and 2)  
 **Owner approval:** not needed — docs only; no access added  
 **Questions:** none  
+**Review:** code-review (medium) — 0 material / 2 advisory, 1 round  
 
 **Description:** The master's acceptance pass (answer to `review-record-20261130-01`/`-02`) passes v1 once two README placeholders are filled; this card is the whole of that. (1) §5.8 fails in part: the closing section links the workflow as a literal `<link>`. The owner chose the community edition, `https://github.com/theagester12345/ai-dev-workflow`. (2) The setup lines say `<owner>/review-record`; the owner is `aiglos-tech` (TASK-006, master TASK-284), so they should paste as is. When this card's commit lands, the owner takes it to the master to close the pass.
 
@@ -96,9 +98,9 @@ _None._
 4. `npm test`, `npm run typecheck`. No build: `dist/` does not include the README.
 
 **Acceptance Criteria:**
-- [ ] The README has no `<owner>/` and no `<link>`; the four setup lines name `aiglos-tech/review-record`, and the workflow link is the community edition's URL.
-- [ ] The guard test seen red, then green; the reader's `owner/name` placeholders unchanged.
-- [ ] After *approve*: the owner is told the commit, to take to the master to close the pass.
+- [x] The README has no `<owner>/` and no `<link>`; the four setup lines name `aiglos-tech/review-record`, and the workflow link is the community edition's URL.
+- [x] The guard test seen red, then green; the reader's `owner/name` placeholders unchanged.
+- [x] After *approve*: the owner is told the commit, to take to the master to close the pass.
 
 **References:** `backend/inbox/ai-dev-workflow-pro-20261130-01.md`; BRIEF §5.8; TASK-006.
 
