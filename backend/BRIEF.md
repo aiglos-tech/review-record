@@ -6,6 +6,7 @@
 > **Revised by the owner 2026-11-25:** the CLI's `publish` refuses a missing file instead of posting the neutral "no record" check (§2.3, §5.6). Built by TASK-014.
 > **Revised by the owner 2026-11-25, before v1 is tagged:** `head_sha` is hexadecimal only, and the §2.1 example's `head_sha` is a real 40-character SHA (was `abc123…`, which a hex rule would reject, breaking §5.1). Built by TASK-017.
 > **Revised 2026-11-25, before v1 is tagged (master TASK-284, answering review-record-20261125-01):** the schema's `$id` is a fetchable URL and records may name it in `"$schema"` (§2.1); the package is published to npm (§2.3); the README carries agent instructions (§2.4); new out-of-scope items (§4); criteria 10–12 (§5). Owner decision the same day: a head whose only change since `head_sha` is the record file is not stale (§2.1, §2.2). Built by TASK-020 to TASK-023.
+> **Revised by the owner 2026-11-30, recording decisions already built (master's §5 acceptance pass, finding 3):** the Action runs on Node 24 (§2.2; GitHub removed Node 20 from Actions runners); the real run is on a private repo in the Action's own organisation, since a private action is shared only inside it (§5.9; TASK-006 ran it on `aiglos-tech/review-record-test`).
 
 ---
 
@@ -70,7 +71,7 @@ Field rules:
 
 ### 2.2 The GitHub Action
 
-A **JavaScript Action** (Node 20, no container), `action.yml` at the repo root, usable as:
+A **JavaScript Action** (Node 24, no container), `action.yml` at the repo root, usable as:
 
 ```yaml
 - uses: <owner>/review-record@v1
@@ -129,7 +130,7 @@ Most records will be written by an AI agent, and an agent outside the AI Dev Wor
 6. The CLI's `validate` and `publish` work the same way as the Action, except that `publish` refuses a missing file and posts nothing (§2.3); `publish` is tested against a mocked API.
 7. Tests are seen **failing before** the code that makes them pass. Each test that guards a fix is shown red first.
 8. The README explains the two halves, the never-block rule, setup in five lines of YAML, the fork caveat, and the trust statement. It also mentions it's built with the AI Dev Workflow (one line, with a link).
-9. A **real run** on a private test pull request in one of the owner's repos (vovo-spaces or agada-tech-platform), with screenshots or the check's URL recorded.
+9. A **real run** on a private test pull request in a repo in the Action's own organisation (a private action is shared only inside it; run on `aiglos-tech/review-record-test`), with screenshots or the check's URL recorded.
 10. The schema's `$id` is the URL in §2.1, and the §2.1 example with `"$schema"` set to that URL validates.
 11. The README has the §2.4 agent-instruction block, naming the URL and the `npx` command.
 12. `package.json` is not `private`, and `npm pack --dry-run` lists `schema/review-record.v1.json` and the CLI.
