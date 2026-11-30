@@ -22,7 +22,7 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-_None open: TASK-032 closed 2026-11-30, approved; carded nothing (the review's 2 advisory findings dropped). The owner takes its commit to the master to close the §5 acceptance pass, then runs the release steps._
+_None open: TASK-032 closed 2026-11-30, approved; carded nothing (the review's 2 advisory findings dropped). Its commit `1c005af` sent to the master on the owner's word: `~/workspace/ai-dev-workflow-pro/inbox/review-record-20261130-03.md` (asks it to close the §5 acceptance pass). Answer arrives in `backend/inbox/`. The owner chose not to wait for that answer: TASK-033 set `1.0.0` the same day, and the owner runs the release steps (`STACK.md` → User-run)._
 
 _Order changed 2026-11-30: the master's acceptance pass answered (`backend/inbox/ai-dev-workflow-pro-20261130-01.md`): v1 passes once TASK-032 lands. Then the owner takes its commit to the master to close the pass; then the release steps. Its finding 3 (BRIEF §2.2 says Node 20, §5.9 names other repos) is the owner's brief to amend; nothing to build. Amended on the owner's word the same day (BRIEF revision note 2026-11-30)._
 
@@ -67,6 +67,31 @@ _None._
 ---
 
 ## TODO
+
+### TASK-033: Version the package 1.0.0 for the v1 release
+**Status:** COMPLETED  
+**Completed:** 2026-11-30  
+**Priority:** High  
+**Duration:** 15 minutes  
+**Category:** Backend  
+**Depends On:** TASK-032  
+**Summary:** `package.json` and `package-lock.json` say `1.0.0`, so the owner's `npm publish` and the `v1` tag release v1.  
+**Source:** the owner's release instruction, 2026-11-30 (`STACK.md` → User-run: `npm publish` after setting `version`)  
+**Questions:** none  
+**Review:** code-review (medium) — none, 1 round  
+
+**Description:** The package still says `0.0.0`. The owner releases v1: set the version, then the owner runs `npm publish`, makes the repo public, tags `v1` and lists it on the Marketplace (all User-run; printed, never run).
+
+**Technical Constraints:** version only: `npm version 1.0.0 --no-git-tag-version` (no tag: tagging is the owner's). No source change; `src/` never reads the version. Confirm `dist/` is current with a build. Tier **medium**.
+
+**Acceptance Criteria:**
+- [x] `package.json` and `package-lock.json` read `1.0.0`; nothing else changes.
+- [x] `npm run build` leaves `dist/` unchanged; `npm test` green; `npm publish --dry-run` packs `dist/` and `schema/` as `review-record@1.0.0`.
+- [x] The owner's release commands printed.
+
+**References:** BRIEF §5; TASK-032.
+
+---
 
 ### TASK-032: The README's setup and workflow link paste as is
 **Status:** COMPLETED  
