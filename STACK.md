@@ -64,7 +64,7 @@ A workspace directory is a persona's **doc home**; code lives where the stack pu
 | Review questions | `AI-Question` — the token a reviewer types | same |
 | …collect them | `adapters/questions/scan-questions.sh <declared paths>` | same |
 | **User-run** — changes a live environment | `gh repo edit --visibility …`, `git tag …`, `git push --tags`, `gh release create …`, publishing to the Marketplace, `npm publish` (the owner, at release, after setting `version`), `npm run cli -- publish …` against a real repository | same |
-| **Read-only ops** — reads a live environment | `gh` with the user's login. Reads only: `gh pr checks <n> --repo <o/r>`, `gh run view <id> --log --repo <o/r>`, `gh api repos/<o/r>/commits/<sha>/check-runs` (GET). Every other `gh` subcommand is User-run | same |
+| **Read-only ops** — reads a live environment | **Today: none for the agent.** This machine has no `gh` login, by the owner's choice (2026-11-27): the owner pastes a check page's text or `gh pr checks` output, or sends screenshots, until a scoped check-runs read exists (asked of the workstation, `review-record-20261126-02`). Once one does, reads only: `gh pr checks <n> --repo <o/r>`, `gh run view <id> --log --repo <o/r>`, `gh api repos/<o/r>/commits/<sha>/check-runs` (GET). Every other `gh` subcommand is User-run | same |
 | **Workflow review** — client-repo mode | `n/a — this repo is ours` | same |
 | **Diff opener** — *open diffs* | `bash adapters/diff-open/diff-open.sh --opener vscode --editor-bin code` | same |
 | **Cross-side delivery** — where peers' outboxes are read, and how a blocking `REQUEST` gets there ([rule](./WORKFLOW.md#cross-side-sync-interfacemd)) | `none — no remote, and no peer workspace` | same |

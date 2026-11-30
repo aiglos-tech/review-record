@@ -97,7 +97,7 @@ Config — the **repo-root** `.env.workflow`, the workflow's own, shared by ever
 - **Code paths** sit at the repo root (`action.yml`, `src/`, `schema/`, `dist/`, …) because GitHub requires `action.yml` and `dist/` there; `backend/` holds docs only. The list: [`../STACK.md`](../STACK.md) → Code paths.
 - **Upstream input:** the spec is [`BRIEF.md`](./BRIEF.md) — what to build, the constraints and the acceptance criteria the owner's release check uses. Where the brief is silent, **ask; don't guess** ([`ARCHITECT.md` → Working from the brief](./ARCHITECT.md#working-from-the-brief)).
 - **Cross-repo requests:** agents in other repos write only to [`inbox/`](./inbox/README.md); this side answers in [`outbox/`](./outbox/README.md) under the same file name ([skill](../skills/cross-repo-requests/SKILL.md)). Answers to requests this side sent elsewhere arrive in `inbox/` too, with a `Re:` line.
-- **Deployment / release:** CI config (`.github/workflows/`, none yet) is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing and publishing to the Marketplace are the owner's commands** — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
+- **Deployment / release:** CI config, `.github/workflows/` (planned — no CI yet), is this side's, planned from a SPEC chat and logged in [`SESSION_LOG.md`](./SESSION_LOG.md). **Making the repo public, tagging, releasing, publishing to the Marketplace and publishing to npm are the owner's commands** (claim the `review-record` npm name before the repo goes public: the README's agent block runs `npx review-record`) — [`../STACK.md`](../STACK.md) → User-run. Print them; never run them.
 
 ---
 
@@ -275,4 +275,4 @@ _review-record Backend — TypeScript 5 · Node 24 GitHub Action + CLI · ncc ·
 - [`outbox/README.md`](./outbox/README.md)
 <!-- INDEX:END -->
 
-_Persona reviewed: 2026-11-27_
+_Persona reviewed: 2026-11-28_

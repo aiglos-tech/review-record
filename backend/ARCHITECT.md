@@ -164,12 +164,18 @@ Trade-offs here are weighed across **security** (tokens, forks), **contract stab
 
 ## Decision Log / Common Trade-offs
 
-Record the recurring "we chose X over Y, because…" decisions here so they aren't re-litigated each session. _No entries yet._ Format:
+Record the recurring "we chose X over Y, because…" decisions here so they aren't re-litigated each session. Format:
 
 ```
 ### [Decision] vs [Alternative]
 **Chosen:** [X] — [one-line rationale]
 ```
+
+### Check-page escaping in `cell()`: minimal, per-character rules vs escaping everything
+**Chosen:** in `src/core/to-check-run.ts` → `cell()`, after clipping: `&` → `&amp;` only where it would start a character reference; `<`, `>` → `&lt;`, `&gt;` always; `\` → `&#92;` only before ASCII punctuation or at the end of the value; `|` → `\|`. `output.text` is never escaped. Why: GitHub decodes entities in plain text but **not inside an autolinked URL or a code span**, so escaping every `&` broke ref links (TASK-028) and escaping every `\` showed `&#92;` in a reviewer's backticks (TASK-030). Accepted by the owner: a `\` before punctuation inside backticks (`` `a\.b` ``) still shows `&#92;`; detecting code spans was rejected, since a wrong guess lets markup through (TASK-010). History: TASK-010, TASK-028, TASK-019, TASK-030.
+
+### Schema v1 edited in place before the tag vs a v2 or a compatibility alias
+**Chosen:** edit `review-record.v1.json` in place, with no alias for the old `recorded` status, while nothing is tagged — no record or consumer depends on v1 yet. **Ends when v1 is tagged:** after that, only optional fields; anything else is v2 (Architectural Rules → Contract stability). Reasoning: `SESSION_LOG.md`, 2026-11-25.
 
 ---
 
