@@ -22,7 +22,9 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-_None — all build work for this goal is done._
+1. TASK-031 · BUILD · — (README, `src/cli.ts`, `test/cli.test.ts`, `dist/cli`)
+
+_Order changed 2026-11-30: TASK-031 filed from TASK-006's SPEC session (the README promises a personal token can `publish`; GitHub refuses it). Placed in Now: the README is what the release check reads (§5.8), so it lands before the v1 tag._
 
 _Batch D (TASK-027) closed 2026-11-25: TASK-026 and TASK-025 committed; carded nothing. TASK-025's live proof folded onto TASK-006._
 
@@ -30,7 +32,7 @@ _Batch C (TASK-024) closed 2026-11-25: TASK-018, 020, 021, 022, 023 committed. T
 
 ### Next: testing — the real run, once all the above is done
 
-1. TASK-006 · SPEC · — (agent+human, no source; steps 4–5 now; re-checks TASK-028, TASK-019 and TASK-030 on the real page after the owner pushes and re-pins)
+_None — TASK-006 closed 2026-11-30: approved; steps 3–6 passed on private PRs #1 and #2 (fork). Carded TASK-031 (placed in Now). Goal kept until TASK-031 lands, then the owner takes v1 to the master's acceptance pass (BRIEF §6)._
 
 _TASK-030 closed 2026-11-27: approved and committed; carded nothing. Its real-page check is on TASK-006. All three `cell()` fixes have landed, so the owner can push and re-pin the test repo._
 
@@ -59,6 +61,42 @@ _None._
 ---
 
 ## TODO
+
+### TASK-031: Say which tokens can run the CLI's `publish`
+**Status:** TODO  
+**Priority:** Normal  
+**Duration:** 1 hour  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** The README and the CLI's help say `publish` needs a GitHub App installation token or an Actions `GITHUB_TOKEN`, because GitHub refuses check-run writes from personal tokens.  
+**Ready:** 2026-11-30 @ 9b163cc — SPEC checked the card against that commit  
+**Source:** TASK-006 (SPEC, 2026-11-30: the owner asked how a reviewer publishes a fork PR's record by hand)  
+**Questions:** none  
+
+**Description:** README → Command-line tool says `publish` is "for teams not using GitHub Actions, or reviewers that run elsewhere" and that its token "needs `checks: write` on the repository"; the CLI's `--help` says the same. That reads as "a personal token with `checks: write` will do". GitHub only lets GitHub Apps create check runs: classic personal tokens are refused by the endpoint's docs, and fine-grained ones offer no Checks permission in practice (403 "Resource not accessible by personal access token"; GitHub support, community #129512 and #179545), though one docs page lists them. So a reviewer with a personal token cannot publish; `publish` works with a GitHub App installation token, or inside an Actions run with its `GITHUB_TOKEN`. Never tested live: BRIEF §5.6 asks only for a mocked API. Docs and help text only; no behaviour change. The brief's §2.3 wording ("posts the same check with a token") stays true.
+
+**Technical Constraints:** no behaviour, flag or contract change; no new dependency. The token is still never printed. Tier **medium**: wording only (the token guard, `redact` and the client are untouched).
+
+**Readiness (SPEC, 2026-11-30 @ 9b163cc):**
+- checked: the wording sites — `README.md:209` (`## Command-line tool`, intro sentence on the next lines), `README.md:226` (token bullet), `README.md:231` (example `GITHUB_TOKEN=<your token>`); `src/cli.ts:34–35` in `USAGE_TEXT` ("It needs checks: write."). `src/action.ts:19` (the Action's 403 warning) is about the Actions token and stays. — `grep -n`, read.
+- checked: no test pins the "checks: write" sentence of `USAGE_TEXT` (`grep -rn "checks: write" test/` → only `test/action.test.ts:124,142`, the Action's warning). `test/cli.test.ts:506` (`runCli usage`, `--help prints usage and exits 0`) is where a wording assertion goes.
+- checked: GitHub's position — docs.github.com "REST API endpoints for check runs" and "Managing your personal access tokens" (Checks API listed as a fine-grained limitation); community #129512, #179545; rest-api-description #7299 (web search, 2026-11-30).
+- untested: a live `publish` with a fine-grained token. Optional, User-run (the owner would mint a token); not a criterion — the docs and support answer are enough to stop promising it.
+
+**Files and ordered work steps:**
+1. `test/cli.test.ts` → `runCli usage`: assert the `--help` output names a GitHub App installation token and GitHub Actions' `GITHUB_TOKEN`, and says a personal access token cannot create checks. Seen red first.
+2. `src/cli.ts` → `USAGE_TEXT`: replace "It needs checks: write." with that, in two short lines (keep the shell-history advice).
+3. `README.md` → Command-line tool: the intro says `publish` needs a token that may create check runs; the token bullet says which (a GitHub App installation token with Checks write, or `GITHUB_TOKEN` inside a GitHub Actions job), that GitHub refuses personal access tokens for this, and that `validate` needs no token; the example's `<your token>` becomes `<GitHub App installation token>`. One sentence pointing a fork-PR team without an App to README → Forks, which needs none.
+4. `npm test`, `npm run typecheck`, `npm run build` (the help string is bundled into `dist/cli`).
+
+**Acceptance Criteria:**
+- [ ] `review-record --help` names the token kinds that work and says personal tokens do not; the step-1 test seen red, then green.
+- [ ] README → Command-line tool says the same, and points to Forks for teams without an App; no other section changes.
+- [ ] `dist/cli` rebuilt; `dist/action` unchanged.
+
+**References:** TASK-006; BRIEF §2.3, §5.6; README → Forks.
+
+---
 
 ### TASK-030: A backslash inside a reviewer's backticks shows as written on the check page
 **Status:** COMPLETED  
@@ -223,8 +261,21 @@ _None._
 
 ## IN_PROGRESS
 
+_None._
+
+---
+
+## BLOCKED
+
+_None._
+
+---
+
+## COMPLETED
+
 ### TASK-006: Real run on a private test pull request
-**Status:** IN_PROGRESS  
+**Status:** COMPLETED  
+**Completed:** 2026-11-30  
 **Priority:** High  
 **Duration:** 1–2 hours  
 **Category:** Integration  
@@ -270,26 +321,23 @@ _None._
 - 2026-11-27: **step 5a, pass** (https://github.com/aiglos-tech/review-record-test/pull/1/checks?check_run_id=140663730975, head 3145214). Check run neutral, "Review record is invalid": "The review record at review-record.json does not match schema review-record/v1:" with the one error "/reviewer/kind must be one of: human, ai", then "This check never blocks: it is neutral until the record is fixed." Commit header shows a green tick; the job succeeded. Step 5b given: delete the record.
 - 2026-11-27: **step 5b, pass** (https://github.com/aiglos-tech/review-record-test/pull/1/checks?check_run_id=140684876182, head 936d2d0 "Delete the record"). Check run neutral, "No review recorded": "No review record was found at review-record.json." then "This check never blocks: it is neutral until a reviewer writes the record." Commit green; the job succeeded. Step 5c given: a valid record again (`head_sha` 936d2d094f34f3426aa99aaa92e7521ef896a9f2, committed alone), with backslashes in backticks (TASK-030), `a\*b` in prose, and the `\|` / `&` rows — checked `valid` with `node dist/cli/index.js validate` (dist at 9d766dd). Next after it: step 6, the fork setup (README → Forks), for the TASK-025 fold.
 - 2026-11-27: **step 5c, pass** (https://github.com/aiglos-tech/review-record-test/pull/1/checks?check_run_id=140687860399, head 840996b "Add the review record again", 6 commits). Success; no stale warning, and "Reviewed commit 936d2d09…; the only later change is the record file." **TASK-030 re-check, pass:** `a\d+` and `C:\Users\x` render as code with their backslashes, no `&#92;`. `Prose a\*b keeps its backslash` as written. The `\|` row and the `&label=bug` link still right; `output.text` unchanged. Steps 3–5 done; the job never failed in any run. Left: step 6, the fork setup (TASK-025 fold), which needs the owner's access decision first.
+- 2026-11-28: step 6 route (owner: continue, the recommended one): for the test only, `aiglos-tech` allows forking private repos and running workflows from fork PRs (write tokens and secrets to fork PRs stay **off**); the owner forks `review-record-test` to their personal account. The base repo's `main` gets the README's two Forks workflows, the publish one pinned to `aiglos-tech/review-record@9d766dd0dec191b0e79bad0b3b7ddb0225a2d473` (`workflow_run` runs only from the default branch). The existing `review-record.yml` stays: on the fork PR it gets a read-only token, so it should log a warning and stay green — the README's first Forks sentence, seen live. Step 6a given: settings + the two workflows on `main`. Both settings go back off after step 6.
+- 2026-11-30: **step 6a done.** Owner set the org's private-fork and fork-PR-workflow settings (write tokens and secrets to fork PRs off) and the repo's Allow forking. `review-record-test` `main` = 84e46a5 "Add the fork-safe review-record workflows", pushed. Verified by reading the committed files: upload on `pull_request`, `contents: read`, checkout + `upload-artifact` of `review-record.json`; publish on `workflow_run` of "review-record upload", `checks: write` / `contents: read` / `actions: read`, no checkout, `download-artifact` to the workspace root, `aiglos-tech/review-record@9d766dd…` with `sha` = the run's head SHA. Step 6b given: fork to the owner's account, a code commit then the record alone (`task_ref` set, since the Action cannot see the PR title here), PR to `aiglos-tech/review-record-test` `main`.
+- 2026-11-30: step 6b, first read (owner's screenshot of https://github.com/aiglos-tech/review-record-test/pull/2, "Fork run", `theagester12345:fork-run` → `aiglos-tech:main`). Commits 75e10d1 "Add fork.txt", aeff057 "Add the review record" (head; record-only, `head_sha` = 75e10d1, read in the local fork clone). "All checks have passed — 2 successful checks": `review-record / review-record (pull_request)` 9s and `review-record upload / upload (pull_request)` 13s. **Not yet seen:** the `review-record` check run from the publish workflow; asked for the Actions tab's "review-record publish" run and the read-only job's warning.
+- 2026-11-30: step 6b, second read (owner's screenshot, PR #2 after reload). "All checks have passed — 3 successful checks"; head aeff057 green. The third is the published check run, titled "1 round · 0 material (0 fixed) · 1 advisory · …" (the fork record's counts), listed as `review-record upload / review-record (pull_request)`: GitHub files the API-created run under the suite on that SHA, as at step 3. So the publish workflow ran from the base repo and wrote the check on the fork's head. **Not yet seen:** the check page body (no stale warning, the record-only line, task `TASK-006`) and the read-only job's warning; asked for both.
+- 2026-11-30: **step 6b, pass** (https://github.com/aiglos-tech/review-record-test/pull/2/checks?check_run_id=142030685636, head aeff057). "GitHub Actions / review-record" succeeded. Title "1 round · 0 material (0 fixed) · 1 advisory · 0/0 questions answered". **No stale warning**; the line "Reviewed commit 75e10d11158d720662d0482be6d7dac57176958a; the only later change is the record file." So the artifact landed at the workspace root, and compare in the base repo resolved the fork's SHAs (TASK-025 fold: pass). Task row shows `TASK-006`, from `task_ref` (the PR title is not visible to this pattern, as the README says). "Attested by this repository, not proven." `output.text` holds the record unchanged. All three jobs green; the read-only `review-record (pull_request)` job carries 2 annotations, not read (not a criterion). Left: the owner's approval, then the owner turns the step-6 settings back off (org: private forking, fork-PR workflows; repo: Allow forking).
 
 **Acceptance Criteria:**
 - [x] Success, stale-warning and both neutral outcomes seen on a real private PR. URLs recorded here (§5.9).
 - [x] The job never shows as failed in any run. — steps 3–5c, six runs, 2026-11-27; re-checked at step 6.
 - [x] On the real check page, record text with `<`, `>` or `&` displays as written (TASK-010), and an issue URL with `&` in a finding's `ref` still links whole (fold from TASK-010's review).
 - [x] A head whose only change since `head_sha` is the record shows no stale warning (fold from TASK-022).
-- [ ] In the fork setup (README → Forks), a fork PR whose last commit adds only the record shows no stale warning: the artifact lands at the workspace root and compare resolves the fork's SHA (fold from TASK-025).
-- [ ] The owner approves the recorded results.
+- [x] In the fork setup (README → Forks), a fork PR whose last commit adds only the record shows no stale warning: the artifact lands at the workspace root and compare resolves the fork's SHA (fold from TASK-025). — passed 2026-11-30, PR #2, check_run_id 142030685636.
+- [x] The owner approves the recorded results. — approved 2026-11-30. Teardown of the step-6 settings (close PR #2, delete the fork, untick repo Allow forking and fork-PR workflows, then the org's fork-PR workflows and private forking) was given the same day; not reported done at approval.
 
 **References:** BRIEF §5.9; `STACK.md` → User-run, Read-only ops.
 
 ---
-
-## BLOCKED
-
-_None._
-
----
-
-## COMPLETED
 
 ### TASK-027: Batch D — no runtime dependencies, fork setup record-only exception (TASK-026, TASK-025)
 **Status:** COMPLETED  
@@ -1435,4 +1483,4 @@ One list, five cards: the members form a single dependency chain and share files
 
 ---
 
-_Last Updated: 2026-11-27_
+_Last Updated: 2026-11-30_
