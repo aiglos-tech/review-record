@@ -333,7 +333,7 @@ _None._
 - [x] On the real check page, record text with `<`, `>` or `&` displays as written (TASK-010), and an issue URL with `&` in a finding's `ref` still links whole (fold from TASK-010's review).
 - [x] A head whose only change since `head_sha` is the record shows no stale warning (fold from TASK-022).
 - [x] In the fork setup (README → Forks), a fork PR whose last commit adds only the record shows no stale warning: the artifact lands at the workspace root and compare resolves the fork's SHA (fold from TASK-025). — passed 2026-11-30, PR #2, check_run_id 142030685636.
-- [x] The owner approves the recorded results. — approved 2026-11-30. Teardown of the step-6 settings (close PR #2, delete the fork, untick repo Allow forking and fork-PR workflows, then the org's fork-PR workflows and private forking) was given the same day; not reported done at approval.
+- [x] The owner approves the recorded results. — approved 2026-11-30. Teardown of the step-6 settings (close PR #2, delete the fork, untick repo Allow forking and fork-PR workflows, then the org's fork-PR workflows and private forking) was given the same day; not reported done at approval. **Done, owner's word 2026-11-30.** Verified by the agent: the fork is gone (`git ls-remote git@github.com:theagester12345/review-record-test.git` → "Repository not found") and the local fork clone is removed. The settings themselves are not readable from here (no `gh` login), so they rest on the owner's word.
 
 **References:** BRIEF §5.9; `STACK.md` → User-run, Read-only ops.
 
