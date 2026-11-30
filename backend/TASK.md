@@ -24,6 +24,8 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 _None — TASK-031 closed 2026-11-30: approved; carded nothing (review's 5 advisory findings dropped). All v1 build and testing work is done: the owner takes v1 to the release check (BRIEF §5) and the master's acceptance pass (BRIEF §6)._
 
+_Sent 2026-11-30, on the owner's word: `~/workspace/ai-dev-workflow-pro/inbox/review-record-20261130-01.md` (v1 build done; asks for the §5 acceptance pass and for the review-gate agent to be told schema v1 is final) and `-02.md` (correction: TASK-031 had already landed, 6c128e9). Answer arrives in `backend/inbox/`; its findings become cards. **Keep holding the v1 tag** until it answers._
+
 _Order changed 2026-11-30: TASK-031 filed from TASK-006's SPEC session (the README promises a personal token can `publish`; GitHub refuses it). Placed in Now: the README is what the release check reads (§5.8), so it lands before the v1 tag._
 
 _Batch D (TASK-027) closed 2026-11-25: TASK-026 and TASK-025 committed; carded nothing. TASK-025's live proof folded onto TASK-006._
