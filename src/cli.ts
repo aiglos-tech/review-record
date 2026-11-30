@@ -23,6 +23,8 @@ const FAILED = 1;
 const USAGE = 2;
 
 // The env var is recommended over --token because a flag lands in shell history.
+// GitHub lets only GitHub Apps create check runs, so the token lines name the
+// two kinds that work; a personal token with checks: write is refused.
 const USAGE_TEXT = [
   'Usage:',
   '  review-record validate <file>',
@@ -32,7 +34,9 @@ const USAGE_TEXT = [
   'publish   Post the review-record check on a commit, as the Action does,',
   '          except that a missing file is refused and nothing is posted.',
   '          The token is read from GITHUB_TOKEN (recommended: a --token flag',
-  '          lands in your shell history). It needs checks: write.',
+  '          lands in your shell history). Use a GitHub App installation token',
+  '          with Checks write, or GITHUB_TOKEN inside a GitHub Actions job.',
+  '          A personal access token cannot create checks.',
   '          --title feeds the task fallback when the record has no task_ref.',
 ].join('\n');
 

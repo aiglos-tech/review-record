@@ -208,7 +208,7 @@ In this pattern the Action cannot see the pull request title, so give the record
 
 ## Command-line tool
 
-For teams not using GitHub Actions, or reviewers that run elsewhere. It uses the same code as the Action. It needs Node 24 or later.
+For teams not using GitHub Actions, or reviewers that run elsewhere. It uses the same code as the Action. It needs Node 24 or later. `publish` also needs a token that is allowed to create check runs (below).
 
 ```bash
 npm i -g github:<owner>/review-record
@@ -223,12 +223,14 @@ review-record publish <file> --repo <owner/name> --sha <sha> [--title <pr title>
 - `publish` posts the same `review-record` check the Action would, on the commit you name, and prints `published the <conclusion> check: <url>`. Like the Action, it publishes an invalid record as a `neutral` check, so it exits 0 then too. Unlike the Action, it refuses a missing file: it prints `file not found`, exits 1 and posts nothing, because a value typed as `<file>` may be a secret, and the "no record" check would publish it. It also exits 1 if the check was not published, and 2 for a usage error (for example a missing `--repo`, `--sha` or token).
 - The check shows the record's path relative to the root of the repository it sits in, as the Action does, wherever you run the command from. A file outside any repository is shown by its name only, and so is every file when no home folder can be found (no `HOME` and no user entry, as in some containers). Your local folders never reach the check.
 - A GitHub token with a known prefix (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`) typed where `<file>`, `--repo`, `--sha` or `--title` goes is refused with exit 2, and is not printed. A value of any other shape typed as `<file>` names no file, so it is refused as a missing file and never reaches the check.
-- The token is read from `GITHUB_TOKEN`. Prefer it over `--token`, which stays in your shell history. It needs `checks: write` on the repository.
+- The token is read from `GITHUB_TOKEN`. Prefer it over `--token`, which stays in your shell history. `validate` needs no token.
+- GitHub lets only GitHub Apps create check runs. So `publish` needs a GitHub App installation token with the Checks write permission, or the `GITHUB_TOKEN` of a GitHub Actions job (`checks: write`). GitHub refuses a personal access token for this, classic or fine-grained.
+- To publish a fork's pull request without an App, use the workflow in [Forks](#forks) instead: it needs no token of your own.
 - `--title` gives the pull request title, used to find the task key when the record has no `task_ref`.
 
 ```bash
 review-record validate review-record.json
-GITHUB_TOKEN=<your token> review-record publish review-record.json --repo acme/app --sha <commit sha>
+GITHUB_TOKEN=<GitHub App installation token> review-record publish review-record.json --repo acme/app --sha <commit sha>
 ```
 
 ## Trust

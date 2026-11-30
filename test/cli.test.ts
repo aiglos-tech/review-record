@@ -513,6 +513,19 @@ describe('runCli usage', () => {
     expect(cli.out.join('\n')).toContain('GITHUB_TOKEN');
   });
 
+  // GitHub lets only GitHub Apps create check runs, so the help must not
+  // suggest a personal token will do (TASK-031).
+  it('--help names the tokens that can publish, and says personal tokens cannot', async () => {
+    const cli = fakeCli();
+
+    await runCli(['--help'], cli.deps);
+
+    const help = cli.out.join('\n').replace(/\s+/g, ' ');
+    expect(help).toContain('GitHub App installation token');
+    expect(help).toContain('GitHub Actions');
+    expect(help).toContain('A personal access token cannot create checks.');
+  });
+
   it('no arguments prints usage and exits 2', async () => {
     const cli = fakeCli();
 

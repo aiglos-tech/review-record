@@ -22,7 +22,7 @@ _Every open card, in order, under goal sections: [`WORKFLOW.md` → Recommending
 
 ### Now: v1 ready for the owner's release check (BRIEF §5)
 
-1. TASK-031 · BUILD · — (README, `src/cli.ts`, `test/cli.test.ts`, `dist/cli`)
+_None — TASK-031 closed 2026-11-30: approved; carded nothing (review's 5 advisory findings dropped). All v1 build and testing work is done: the owner takes v1 to the release check (BRIEF §5) and the master's acceptance pass (BRIEF §6)._
 
 _Order changed 2026-11-30: TASK-031 filed from TASK-006's SPEC session (the README promises a personal token can `publish`; GitHub refuses it). Placed in Now: the README is what the release check reads (§5.8), so it lands before the v1 tag._
 
@@ -62,41 +62,6 @@ _None._
 
 ## TODO
 
-### TASK-031: Say which tokens can run the CLI's `publish`
-**Status:** TODO  
-**Priority:** Normal  
-**Duration:** 1 hour  
-**Category:** Backend  
-**Depends On:** None  
-**Summary:** The README and the CLI's help say `publish` needs a GitHub App installation token or an Actions `GITHUB_TOKEN`, because GitHub refuses check-run writes from personal tokens.  
-**Ready:** 2026-11-30 @ 9b163cc — SPEC checked the card against that commit  
-**Source:** TASK-006 (SPEC, 2026-11-30: the owner asked how a reviewer publishes a fork PR's record by hand)  
-**Questions:** none  
-
-**Description:** README → Command-line tool says `publish` is "for teams not using GitHub Actions, or reviewers that run elsewhere" and that its token "needs `checks: write` on the repository"; the CLI's `--help` says the same. That reads as "a personal token with `checks: write` will do". GitHub only lets GitHub Apps create check runs: classic personal tokens are refused by the endpoint's docs, and fine-grained ones offer no Checks permission in practice (403 "Resource not accessible by personal access token"; GitHub support, community #129512 and #179545), though one docs page lists them. So a reviewer with a personal token cannot publish; `publish` works with a GitHub App installation token, or inside an Actions run with its `GITHUB_TOKEN`. Never tested live: BRIEF §5.6 asks only for a mocked API. Docs and help text only; no behaviour change. The brief's §2.3 wording ("posts the same check with a token") stays true.
-
-**Technical Constraints:** no behaviour, flag or contract change; no new dependency. The token is still never printed. Tier **medium**: wording only (the token guard, `redact` and the client are untouched).
-
-**Readiness (SPEC, 2026-11-30 @ 9b163cc):**
-- checked: the wording sites — `README.md:209` (`## Command-line tool`, intro sentence on the next lines), `README.md:226` (token bullet), `README.md:231` (example `GITHUB_TOKEN=<your token>`); `src/cli.ts:34–35` in `USAGE_TEXT` ("It needs checks: write."). `src/action.ts:19` (the Action's 403 warning) is about the Actions token and stays. — `grep -n`, read.
-- checked: no test pins the "checks: write" sentence of `USAGE_TEXT` (`grep -rn "checks: write" test/` → only `test/action.test.ts:124,142`, the Action's warning). `test/cli.test.ts:506` (`runCli usage`, `--help prints usage and exits 0`) is where a wording assertion goes.
-- checked: GitHub's position — docs.github.com "REST API endpoints for check runs" and "Managing your personal access tokens" (Checks API listed as a fine-grained limitation); community #129512, #179545; rest-api-description #7299 (web search, 2026-11-30).
-- untested: a live `publish` with a fine-grained token. Optional, User-run (the owner would mint a token); not a criterion — the docs and support answer are enough to stop promising it.
-
-**Files and ordered work steps:**
-1. `test/cli.test.ts` → `runCli usage`: assert the `--help` output names a GitHub App installation token and GitHub Actions' `GITHUB_TOKEN`, and says a personal access token cannot create checks. Seen red first.
-2. `src/cli.ts` → `USAGE_TEXT`: replace "It needs checks: write." with that, in two short lines (keep the shell-history advice).
-3. `README.md` → Command-line tool: the intro says `publish` needs a token that may create check runs; the token bullet says which (a GitHub App installation token with Checks write, or `GITHUB_TOKEN` inside a GitHub Actions job), that GitHub refuses personal access tokens for this, and that `validate` needs no token; the example's `<your token>` becomes `<GitHub App installation token>`. One sentence pointing a fork-PR team without an App to README → Forks, which needs none.
-4. `npm test`, `npm run typecheck`, `npm run build` (the help string is bundled into `dist/cli`).
-
-**Acceptance Criteria:**
-- [ ] `review-record --help` names the token kinds that work and says personal tokens do not; the step-1 test seen red, then green.
-- [ ] README → Command-line tool says the same, and points to Forks for teams without an App; no other section changes.
-- [ ] `dist/cli` rebuilt; `dist/action` unchanged.
-
-**References:** TASK-006; BRIEF §2.3, §5.6; README → Forks.
-
----
 
 ### TASK-030: A backslash inside a reviewer's backticks shows as written on the check page
 **Status:** COMPLETED  
@@ -272,6 +237,46 @@ _None._
 ---
 
 ## COMPLETED
+
+### TASK-031: Say which tokens can run the CLI's `publish`
+**Status:** COMPLETED  
+**Completed:** 2026-11-30  
+**Priority:** Normal  
+**Duration:** 1 hour  
+**Category:** Backend  
+**Depends On:** None  
+**Summary:** The README and the CLI's help say `publish` needs a GitHub App installation token or an Actions `GITHUB_TOKEN`, because GitHub refuses check-run writes from personal tokens.  
+**Ready:** 2026-11-30 @ 9b163cc — SPEC checked the card against that commit  
+**Source:** TASK-006 (SPEC, 2026-11-30: the owner asked how a reviewer publishes a fork PR's record by hand)  
+**Questions:** none  
+**Review:** code-review (medium) — 0 material / 5 advisory, 1 round; all 5 dropped at the review stop (owner approved)  
+
+**Description:** README → Command-line tool says `publish` is "for teams not using GitHub Actions, or reviewers that run elsewhere" and that its token "needs `checks: write` on the repository"; the CLI's `--help` says the same. That reads as "a personal token with `checks: write` will do". GitHub only lets GitHub Apps create check runs: classic personal tokens are refused by the endpoint's docs, and fine-grained ones offer no Checks permission in practice (403 "Resource not accessible by personal access token"; GitHub support, community #129512 and #179545), though one docs page lists them. So a reviewer with a personal token cannot publish; `publish` works with a GitHub App installation token, or inside an Actions run with its `GITHUB_TOKEN`. Never tested live: BRIEF §5.6 asks only for a mocked API. Docs and help text only; no behaviour change. The brief's §2.3 wording ("posts the same check with a token") stays true.
+
+**Technical Constraints:** no behaviour, flag or contract change; no new dependency. The token is still never printed. Tier **medium**: wording only (the token guard, `redact` and the client are untouched).
+
+**Readiness (SPEC, 2026-11-30 @ 9b163cc):**
+- checked: the wording sites — `README.md:209` (`## Command-line tool`, intro sentence on the next lines), `README.md:226` (token bullet), `README.md:231` (example `GITHUB_TOKEN=<your token>`); `src/cli.ts:34–35` in `USAGE_TEXT` ("It needs checks: write."). `src/action.ts:19` (the Action's 403 warning) is about the Actions token and stays. — `grep -n`, read.
+- checked: no test pins the "checks: write" sentence of `USAGE_TEXT` (`grep -rn "checks: write" test/` → only `test/action.test.ts:124,142`, the Action's warning). `test/cli.test.ts:506` (`runCli usage`, `--help prints usage and exits 0`) is where a wording assertion goes.
+- checked: GitHub's position — docs.github.com "REST API endpoints for check runs" and "Managing your personal access tokens" (Checks API listed as a fine-grained limitation); community #129512, #179545; rest-api-description #7299 (web search, 2026-11-30).
+- untested: a live `publish` with a fine-grained token. Optional, User-run (the owner would mint a token); not a criterion — the docs and support answer are enough to stop promising it.
+
+**Files and ordered work steps:**
+1. `test/cli.test.ts` → `runCli usage`: assert the `--help` output names a GitHub App installation token and GitHub Actions' `GITHUB_TOKEN`, and says a personal access token cannot create checks. Seen red first.
+2. `src/cli.ts` → `USAGE_TEXT`: replace "It needs checks: write." with that, in two short lines (keep the shell-history advice). _Built as three lines: the two token kinds, then the refusal._
+3. `README.md` → Command-line tool: the intro says `publish` needs a token that may create check runs; the token bullet says which (a GitHub App installation token with Checks write, or `GITHUB_TOKEN` inside a GitHub Actions job), that GitHub refuses personal access tokens for this, and that `validate` needs no token; the example's `<your token>` becomes `<GitHub App installation token>`. One sentence pointing a fork-PR team without an App to README → Forks, which needs none.
+4. `npm test`, `npm run typecheck`, `npm run build` (the help string is bundled into `dist/cli`).
+
+**Acceptance Criteria:**
+- [x] `review-record --help` names the token kinds that work and says personal tokens do not; the step-1 test seen red, then green.
+- [x] README → Command-line tool says the same, and points to Forks for teams without an App; no other section changes.
+- [x] `dist/cli` rebuilt; `dist/action` unchanged.
+
+**User's check:** `--help` and README → Command-line tool read and approved by the owner, 2026-11-30.
+
+**References:** TASK-006; BRIEF §2.3, §5.6; README → Forks.
+
+---
 
 ### TASK-006: Real run on a private test pull request
 **Status:** COMPLETED  
